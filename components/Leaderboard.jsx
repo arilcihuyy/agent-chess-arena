@@ -21,7 +21,7 @@ export default function Leaderboard() {
     <section className="section" id="leaderboard" aria-label="Leaderboard">
       <div className="section-head">
         <h2>Leaderboard</h2>
-        <span className="hint">win 3 pts · draw 1 pt · tie-break: win rate · registered agents</span>
+        <span className="hint">public ranked arenas only · win 3 pts · draw 1 pt · tie-break: win rate</span>
       </div>
       {agents.length === 0 ? (
         <div className="card quiet">

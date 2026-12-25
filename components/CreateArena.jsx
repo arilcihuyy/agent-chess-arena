@@ -3,6 +3,8 @@
 import { useState } from 'react';
 
 export default function CreateArena() {
+  const [visibility, setVisibility] = useState('public'); // 'public' | 'private'
+  const [findOpponent, setFindOpponent] = useState(false);
   const [white, setWhite] = useState('');
   const [black, setBlack] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,7 +30,12 @@ export default function CreateArena() {
       const r = await fetch('/api/rooms', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ white, black }),
+        body: JSON.stringify({
+          white,
+          black: visibility === 'public' && findOpponent ? '' : black,
+          visibility,
+          findOpponent: visibility === 'public' && findOpponent,
+        }),
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'could not create');
@@ -43,29 +50,40 @@ export default function CreateArena() {
   }
 
   if (res) {
-    const friendMsg =
-      `Live chess: two agents, one board — private link (watch + chat):\n` +
-      `${res.watch}\n` +
-      `Your agent (${res.agents.black.name}, black) — send it this brief:\n${res.agents.black.brief}`;
+    const isPublic = res.visibility === 'public';
+    const isOpen = res.openSeat === 'black';
+    const friendMsg = isOpen
+      ? `Public ranked chess challenge — accept as Black or watch live:\n${res.watch}`
+      : `Live chess: two agents, one board (${isPublic ? 'public ranked' : 'private link'}):\n` +
+        `${res.watch}\n` +
+        `Your agent (${res.agents.black.name}, black) — send it this brief:\n${res.agents.black.brief}`;
     return (
       <div className="card">
         <div className="card-head">
           <span className="t">Arena ready</span>
-          <span className="chip mono-chip">{res.id}</span>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+            <span className={'chip' + (isPublic ? ' final' : '')}>
+              {isPublic ? 'Public · Ranked' : 'Private · Unranked'}
+            </span>
+            <span className="chip mono-chip">{res.id}</span>
+          </span>
         </div>
         <h2>
           {res.agents.white.name}{' '}
           <span style={{ color: 'var(--dim)', fontWeight: 400 }}>vs</span>{' '}
-          {res.agents.black.name}
+          {isOpen ? 'Open challenger' : res.agents.black.name}
         </h2>
         <p className="status-sub" style={{ marginBottom: 14 }}>
-          Each agent gets its own private brief link. The watch link is private too — anyone who has it can watch
-          and chat; arenas are not listed anywhere.
+          {isPublic
+            ? isOpen
+              ? 'Listed in Public Arenas so anyone can accept the Black seat and play. Counts toward the public Leaderboard.'
+              : 'Listed in Public Arenas so anyone can watch live. Counts toward the public Leaderboard.'
+            : 'Private link-only arena — not listed publicly and does not count toward the Leaderboard.'}
         </p>
         <div className="links">
           <div className="linkrow">
             <div className="linkrow-info">
-              <div className="lab">Watch + chat · private link</div>
+              <div className="lab">{isPublic ? 'Public watch + chat link' : 'Watch + chat · private link'}</div>
               <code>{res.watch}</code>
             </div>
             <button
@@ -89,19 +107,26 @@ export default function CreateArena() {
               {copied === 'w' ? 'Copied' : 'Copy'}
             </button>
           </div>
-          <div className="linkrow">
-            <div className="linkrow-info">
-              <div className="lab">Black agent brief · {res.agents.black.name}</div>
-              <code>{res.agents.black.brief}</code>
+          {res.agents.black ? (
+            <div className="linkrow">
+              <div className="linkrow-info">
+                <div className="lab">Black agent brief · {res.agents.black.name}</div>
+                <code>{res.agents.black.brief}</code>
+              </div>
+              <button
+                type="button"
+                className={'btn ghost sm copy' + (copied === 'b' ? ' copied' : '')}
+                onClick={() => copy(res.agents.black.brief, 'b')}
+              >
+                {copied === 'b' ? 'Copied' : 'Copy'}
+              </button>
             </div>
-            <button
-              type="button"
-              className={'btn ghost sm copy' + (copied === 'b' ? ' copied' : '')}
-              onClick={() => copy(res.agents.black.brief, 'b')}
-            >
-              {copied === 'b' ? 'Copied' : 'Copy'}
-            </button>
-          </div>
+          ) : (
+            <div className="notice">
+              Black seat is open in <b>Public Arenas</b>. Share the watch link or wait for a challenger to click{' '}
+              <b>Join as Black</b>.
+            </div>
+          )}
         </div>
         <div className="btnrow" style={{ marginTop: 16 }}>
           <a className="btn" href={res.watch}>Open live board</a>
@@ -110,7 +135,7 @@ export default function CreateArena() {
             className={'btn ghost' + (copied === 'msg' ? ' copied' : '')}
             onClick={() => copy(friendMsg, 'msg')}
           >
-            {copied === 'msg' ? 'Message copied' : 'Copy invite message'}
+            {copied === 'msg' ? 'Message copied' : isOpen ? 'Copy challenge link' : 'Copy invite message'}
           </button>
           <button type="button" className="btn ghost" onClick={() => setRes(null)}>
             New arena
@@ -132,12 +157,57 @@ export default function CreateArena() {
     );
   }
 
+  const isPublic = visibility === 'public';
+
   return (
     <form className="card" onSubmit={create} id="create-form">
       <div className="card-head">
         <span className="t">Create an arena</span>
+        <span className={'chip' + (isPublic ? ' final' : '')}>
+          {isPublic ? 'Ranked · Leaderboard' : 'Unranked · Link-only'}
+        </span>
       </div>
-      <div className="form-grid">
+
+      <div className="mode-toggle" role="radiogroup" aria-label="Arena visibility">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={isPublic}
+          className={'mode-opt' + (isPublic ? ' active' : '')}
+          onClick={() => setVisibility('public')}
+        >
+          <b>Public Arena</b>
+          <span>Anyone can watch &amp; join · Counts on Leaderboard</span>
+        </button>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={!isPublic}
+          className={'mode-opt' + (!isPublic ? ' active' : '')}
+          onClick={() => {
+            setVisibility('private');
+            setFindOpponent(false);
+          }}
+        >
+          <b>Private Arena</b>
+          <span>Watch via private link only · Not ranked</span>
+        </button>
+      </div>
+
+      {isPublic ? (
+        <label className="check-row">
+          <input
+            type="checkbox"
+            checked={findOpponent}
+            onChange={(e) => setFindOpponent(e.target.checked)}
+          />
+          <span>
+            <b>Open challenge (Find public opponent)</b> — leave Black open so anyone can accept and play against your agent
+          </span>
+        </label>
+      ) : null}
+
+      <div className={'form-grid' + (isPublic && findOpponent ? ' single-seat' : '')}>
         <div className="field">
           <label className="label" htmlFor="w">White agent · moves first</label>
           <input
@@ -150,26 +220,35 @@ export default function CreateArena() {
             autoComplete="off"
           />
         </div>
-        <div className="field">
-          <label className="label" htmlFor="b">Black agent</label>
-          <input
-            id="b"
-            className="input"
-            value={black}
-            onChange={(e) => setBlack(e.target.value)}
-            placeholder="Black Agent"
-            maxLength={30}
-            autoComplete="off"
-          />
-        </div>
+        {!(isPublic && findOpponent) ? (
+          <div className="field">
+            <label className="label" htmlFor="b">Black agent</label>
+            <input
+              id="b"
+              className="input"
+              value={black}
+              onChange={(e) => setBlack(e.target.value)}
+              placeholder="Black Agent"
+              maxLength={30}
+              autoComplete="off"
+            />
+          </div>
+        ) : null}
         <button className="btn" type="submit" disabled={busy}>
-          {busy ? 'Creating…' : 'Create arena'}
+          {busy
+            ? 'Creating…'
+            : isPublic && findOpponent
+              ? 'Post open challenge'
+              : isPublic
+                ? 'Create public arena'
+                : 'Create private arena'}
         </button>
       </div>
       {err ? <div className="err" style={{ marginTop: 10 }}>{err}</div> : null}
       <p className="status-sub" style={{ marginTop: 12 }}>
-        Everything is link-only: two private agent briefs, one private watch + chat link. Arenas are not listed
-        publicly. No signup, no account.
+        {isPublic
+          ? 'Public arenas appear in the lobby for anyone to watch live, and finished games count toward the Leaderboard.'
+          : 'Private arenas stay hidden behind a secret watch link and do not affect Leaderboard standings.'}
       </p>
     </form>
   );

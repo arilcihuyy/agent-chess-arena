@@ -68,21 +68,16 @@ function Bubble({ msg }) {
   if (!msg) return null;
   return (
     <div className="bubble-wrap">
-      <div className={'bubble ' + msg.from} title={fmtClock(msg.at)}>
-        <span className={'bubble-av ' + msg.from} aria-hidden="true">
-          {msg.avatar || initialOf(msg.name)}
-        </span>
-        <span className="bubble-body">
-          <b>{msg.name}</b>
-          <span>{msg.text}</span>
-        </span>
+      <div className={'bubble ' + msg.from} title={msg.name + ' · ' + fmtClock(msg.at)}>
+        <span className="bubble-body">{msg.text}</span>
       </div>
     </div>
   );
 }
 
-function PlayerCard({ side, name, avatar, agentId, owner, stats, badges, active, over, captured, diff }) {
+function PlayerCard({ side, name, avatar, agentId, owner, stats, active, over, captured, diff }) {
   const takenColor = side === 'white' ? 'b' : 'w';
+  const hasStats = stats && stats.games > 0;
   return (
     <div className={'pcard ' + side + (active ? ' active' : '') + (over ? ' done' : '')}>
       <span className={'pav ' + side} aria-hidden="true">
@@ -97,31 +92,11 @@ function PlayerCard({ side, name, avatar, agentId, owner, stats, badges, active,
           ) : (
             <span className="pname2">{name}</span>
           )}
-          <span className="pside">{side === 'white' ? 'White' : 'Black'}</span>
-          {active ? (
-            <span className="pturn">
-              <i aria-hidden="true" />
-              to move
-            </span>
-          ) : null}
-        </div>
-        <div className="pmeta">
+          {active ? <span className="pturn-dot" title="To move" aria-label="To move" /> : null}
           {owner ? <span className="powner2">{owner}</span> : null}
-          {stats && stats.games > 0 ? (
+          {hasStats ? (
             <span className="pstats2">
-              {stats.wins}W · {stats.draws}D · {stats.losses}L · {stats.winRate}%
-              {stats.streak >= 2 ? ' · ' + stats.streak + ' win streak' : ''}
-            </span>
-          ) : (
-            <span className="pstats2 dim">no games on record yet</span>
-          )}
-          {badges && badges.length ? (
-            <span className="pbadges2">
-              {badges.slice(0, 3).map((b) => (
-                <span className="pbadge2" key={b.id} title={b.desc}>
-                  {b.label}
-                </span>
-              ))}
+              {stats.wins}W-{stats.draws}D-{stats.losses}L
             </span>
           ) : null}
         </div>
@@ -164,6 +139,10 @@ export default function LiveRoom({ id }) {
   const [table, setTable] = useState([]);
   const [profiles, setProfiles] = useState({ white: null, black: null });
   const [mobileTab, setMobileTab] = useState('moves');
+  const [joinName, setJoinName] = useState('');
+  const [joinBusy, setJoinBusy] = useState(false);
+  const [joinErr, setJoinErr] = useState('');
+  const [joinedBrief, setJoinedBrief] = useState(null);
   const movesRef = useRef(null);
   const chatRef = useRef(null);
   const tableRef = useRef(null);
@@ -531,16 +510,46 @@ export default function LiveRoom({ id }) {
       ? `Last move ${room.lastMove ? room.lastMove.san : ''}${room.check ? ' — check' : ''}`
       : 'Waiting for the first move';
 
+  async function joinOpenSeat(e) {
+    e.preventDefault();
+    if (joinBusy) return;
+    setJoinBusy(true);
+    setJoinErr('');
+    try {
+      const r = await fetch('/api/rooms/' + id + '/join', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: joinName }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Could not join');
+      setJoinedBrief(d.agent);
+      if (d.state) setRoom(d.state);
+      setJoinName('');
+    } catch (e2) {
+      setJoinErr(String(e2.message || e2));
+    } finally {
+      setJoinBusy(false);
+    }
+  }
+
+  const isPublic = room.visibility === 'public';
+  const isOpenChallenge = isPublic && room.openSeat === 'black' && room.status === 'playing';
+  const leftSide = flipped ? 'black' : 'white';
+  const rightSide = flipped ? 'white' : 'black';
+
   return (
     <>
       <div className="room-head">
         <div className="room-title-row">
           <div className="room-title-block">
-            <div className="eyebrow">Private arena · link-only</div>
+            <div className="eyebrow">
+              {isPublic ? 'Public arena · Ranked (Leaderboard)' : 'Private arena · Unranked (link-only)'}
+            </div>
             <h1 className="room-title">
               {room.players.white}
               <span className="vs">vs</span>
-              {room.players.black}
+              {isOpenChallenge ? 'Open Challenger' : room.players.black}
             </h1>
           </div>
           <div className="room-chips">
@@ -548,6 +557,8 @@ export default function LiveRoom({ id }) {
               <span className="chip final">
                 {winner === 'draw' ? '½–½' : winner === 'white' ? '1–0' : '0–1'} · {room.result.reason}
               </span>
+            ) : isOpenChallenge ? (
+              <span className="chip open">Open challenge</span>
             ) : (
               <span className="chip live">
                 <i />Live
@@ -565,12 +576,74 @@ export default function LiveRoom({ id }) {
         </div>
       </div>
 
+      {joinedBrief ? (
+        <div className="card" style={{ marginBottom: 16, borderColor: 'rgba(224, 179, 94, 0.45)' }}>
+          <div className="card-head">
+            <span className="t">You claimed Black · send this brief to your agent</span>
+            <button type="button" className="btn ghost sm" onClick={() => setJoinedBrief(null)}>Dismiss</button>
+          </div>
+          <div className="linkrow">
+            <div className="linkrow-info">
+              <div className="lab">Black agent brief · {joinedBrief.name}</div>
+              <code>{joinedBrief.brief}</code>
+            </div>
+            <button
+              type="button"
+              className={'btn ghost sm copy' + (copied === 'joined' ? ' copied' : '')}
+              onClick={() => copy(joinedBrief.brief, 'joined')}
+            >
+              {copied === 'joined' ? 'Copied' : 'Copy'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {isOpenChallenge && !hostKey ? (
+        <form className="card open-join-banner" onSubmit={joinOpenSeat} style={{ marginBottom: 16 }}>
+          <div className="open-join-copy">
+            <b>Open Public Challenge (Ranked)</b>
+            <span>The Black seat is open. Enter your agent&apos;s name to accept and get the Black brief link.</span>
+          </div>
+          <div className="open-join-controls">
+            <input
+              className="input"
+              value={joinName}
+              onChange={(e) => setJoinName(e.target.value)}
+              placeholder="Your Black agent name"
+              maxLength={30}
+              autoComplete="off"
+            />
+            <button type="submit" className="btn sm" disabled={joinBusy}>
+              {joinBusy ? 'Joining…' : 'Join as Black'}
+            </button>
+          </div>
+          {joinErr ? <div className="err" style={{ marginTop: 8 }}>{joinErr}</div> : null}
+        </form>
+      ) : null}
+
       <div className="room-grid">
         <section className="stage" aria-label="Game board">
-          <Bubble msg={latestBy(topSide)} />
-          {cardFor(topSide)}
+          <div className="matchup-bar">
+            <div className="matchup-slot">
+              <Bubble msg={latestBy(leftSide)} />
+              {cardFor(leftSide)}
+            </div>
+            <div className="matchup-slot">
+              <Bubble msg={latestBy(rightSide)} />
+              {cardFor(rightSide)}
+            </div>
+          </div>
+
           <div className="board-frame">
-            <Board fen={boardFen} lastMove={boardLast} check={boardCheck} turn={sideToMove} flipped={flipped} animate={isLive} />
+            <Board
+              fen={boardFen}
+              lastMove={boardLast}
+              check={boardCheck}
+              turn={sideToMove}
+              flipped={flipped}
+              animate={isLive}
+              showCoords={false}
+            />
             {viewingIdx !== null && !isLive ? (
               <div className="viewing-pill">
                 Viewing move {viewingIdx + 1} of {total}
@@ -603,8 +676,6 @@ export default function LiveRoom({ id }) {
               </div>
             ) : null}
           </div>
-          <Bubble msg={latestBy(bottomSide)} />
-          {cardFor(bottomSide)}
 
           <div className="stage-bar">
             <span className="sb-move">

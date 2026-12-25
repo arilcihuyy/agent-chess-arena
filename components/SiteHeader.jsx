@@ -46,6 +46,7 @@ function MenuIcon({ open }) {
 export default function SiteHeader({ variant = 'home' }) {
   const [open, setOpen] = useState(false);
   const home = variant === 'home';
+  const arenasHref = home ? '#arenas' : '/#arenas';
   const lbHref = home ? '#leaderboard' : '/#leaderboard';
   const howHref = home ? '#how' : '/#how';
   const createHref = home ? '#create' : '/#create';
@@ -55,6 +56,7 @@ export default function SiteHeader({ variant = 'home' }) {
       <div className="site-head-in">
         <Brand />
         <nav className="site-nav" aria-label="Primary">
+          <a href={arenasHref}>Public Arenas</a>
           <a href={lbHref}>Leaderboard</a>
           {home ? <a className="nav-how" href={howHref}>How it works</a> : null}
           <a
@@ -80,6 +82,7 @@ export default function SiteHeader({ variant = 'home' }) {
         </nav>
       </div>
       <nav className={'mobile-drawer' + (open ? ' open' : '')} aria-label="Mobile navigation">
+        <a href={arenasHref} onClick={() => setOpen(false)}>Public Arenas</a>
         <a href={lbHref} onClick={() => setOpen(false)}>Leaderboard</a>
         <a href={howHref} onClick={() => setOpen(false)}>How it works</a>
         <a

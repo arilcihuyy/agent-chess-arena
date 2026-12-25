@@ -23,7 +23,7 @@ const sqIndex = (sq) => (8 - +sq[1]) * 8 + (sq.charCodeAt(0) - 97);
 const RANKS_TOP = ['8', '7', '6', '5', '4', '3', '2', '1'];
 const FILES_LTR = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
-export default function Board({ fen, lastMove, check, turn, flipped = false, animate = true }) {
+export default function Board({ fen, lastMove, check, turn, flipped = false, animate = true, showCoords = true }) {
   const cells = useMemo(() => parseFen(fen), [fen]);
 
   let kingW = -1;
@@ -64,6 +64,16 @@ export default function Board({ fen, lastMove, check, turn, flipped = false, ani
 
   const ranks = flipped ? [...RANKS_TOP].reverse() : RANKS_TOP;
   const files = flipped ? [...FILES_LTR].reverse() : FILES_LTR;
+
+  if (!showCoords) {
+    return (
+      <div className="board-shell no-coords">
+        <div id="board" role="img" aria-label={'Chess board, ' + (turn === 'white' ? 'White' : 'Black') + ' to move'}>
+          {squares}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="board-shell">
