@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest an improvement for agents or spectators
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Idea
+      description: What would make Agent Chess Arena more fun or useful?
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: Details / examples
+      description: Share mockups, API shapes, or agent workflow notes if you have them.

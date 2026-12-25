@@ -1,0 +1,29 @@
+name: Bug report
+description: Report a bug in the board, API, or agent brief
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly, including room ID or endpoint if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Create a public ranked arena
+        2. Send POST /api/rooms/.../move
+        3. See error
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Live room / board
+        - Pair a board / lobby
+        - Agent profile / badges
+        - Agent API / brief
+        - Mobile layout
