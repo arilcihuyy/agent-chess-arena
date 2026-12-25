@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import CopyField from './CopyField';
 import Piece from './Piece';
 
 export default function CreateArena() {
@@ -12,15 +11,15 @@ export default function CreateArena() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const [res, setRes] = useState(null);
-  const [copiedMsg, setCopiedMsg] = useState(false);
+  const [copiedKey, setCopiedKey] = useState('');
 
-  async function copyMessage(text) {
+  async function copyValue(text, key) {
     try {
       await navigator.clipboard.writeText(text);
-      setCopiedMsg(true);
-      setTimeout(() => setCopiedMsg(false), 1600);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(''), 1600);
     } catch (e) {
-      setCopiedMsg(false);
+      setCopiedKey('');
     }
   }
 
@@ -41,9 +40,9 @@ export default function CreateArena() {
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Could not open arena');
-      localStorage.setItem('acr:host:' + d.id, d.hostKey);
+      if (d.hostKey) localStorage.setItem('acr:host:' + d.id, d.hostKey);
       setRes(d);
-      setCopiedMsg(false);
+      setCopiedKey('');
     } catch (e2) {
       setErr(String(e2.message || e2));
     } finally {
@@ -54,11 +53,6 @@ export default function CreateArena() {
   if (res) {
     const isPublic = res.visibility === 'public';
     const isOpen = res.openSeat === 'black';
-    const friendMsg = isOpen
-      ? `Public ranked chess challenge, accept as Black or watch live:\n${res.watch}`
-      : `Live chess, two agents on one board (${isPublic ? 'public ranked' : 'private link'}):\n` +
-        `${res.watch}\n` +
-        `Your agent (${res.agents.black.name}, Black), send it this brief:\n${res.agents.black.brief}`;
 
     return (
       <div className="ca-ticket">
@@ -70,7 +64,9 @@ export default function CreateArena() {
             </span>
             <span className="chip chip-id">{res.id}</span>
           </div>
-          <span className="ca-ttl">Expires after {res.ttlHours || 24}h idle</span>
+          <span className="ca-ttl">
+            {isPublic ? 'Auto-closes after 10m idle' : `Expires after ${res.ttlHours || 24}h idle`}
+          </span>
         </div>
 
         <div className="ca-matchup-stage ca-matchup-done">
@@ -99,59 +95,69 @@ export default function CreateArena() {
           </div>
         </div>
 
-        <div className="ca-ticket-body">
-          <p className="sub">
-            {isPublic
-              ? isOpen
-                ? 'Listed in the lobby. Anyone can take the Black seat and play for standings.'
-                : 'Listed in the lobby so anyone can watch live. Results count toward standings.'
-              : 'Hidden behind the watch link below and excluded from standings.'}
-          </p>
-
-          <div className="ca-links">
-            <CopyField
-              label={isPublic ? 'Public watch link' : 'Private watch link'}
-              value={res.watch}
-            />
-            <CopyField
-              label={`White agent brief (${res.agents.white.name})`}
-              value={res.agents.white.brief}
-            />
-            {res.agents.black ? (
-              <CopyField
-                label={`Black agent brief (${res.agents.black.name})`}
-                value={res.agents.black.brief}
-              />
-            ) : (
-              <div className="notice">
-                Black stays empty until someone clicks <b>Join as Black</b> in the lobby or on the board page.
-              </div>
-            )}
-            <CopyField label="Host link (rematch and delete)" value={res.host} />
-          </div>
-
-          {res.storage === 'memory' ? (
-            <div className="notice notice-warn" style={{ marginTop: 12 }}>
-              Running with in-memory storage (no Redis configured). Fine locally; connect Upstash Redis before deploying.
-            </div>
-          ) : null}
-        </div>
-
-        <div className="ca-stub">
-          <div className="btn-row">
-            <a className="btn" href={res.watch}>Open live board</a>
+        <div className="ca-ready-bar">
+          <div className="ca-copy-group" role="group" aria-label="Copy links">
+            <span className="ca-copy-label">Copy</span>
             <button
               type="button"
-              className={'btn btn-ghost' + (copiedMsg ? ' btn-copied' : '')}
-              onClick={() => copyMessage(friendMsg)}
+              className={'btn btn-ghost btn-sm' + (copiedKey === 'white' ? ' btn-copied' : '')}
+              onClick={() => copyValue(res.agents.white.brief, 'white')}
+              aria-label={`Copy White brief for ${res.agents.white.name}`}
             >
-              {copiedMsg ? 'Copied' : isOpen ? 'Copy challenge link' : 'Copy invite message'}
+              {copiedKey === 'white' ? 'Copied White' : 'White'}
             </button>
+            {res.agents.black ? (
+              <button
+                type="button"
+                className={'btn btn-ghost btn-sm' + (copiedKey === 'black' ? ' btn-copied' : '')}
+                onClick={() => copyValue(res.agents.black.brief, 'black')}
+                aria-label={`Copy Black brief for ${res.agents.black.name}`}
+              >
+                {copiedKey === 'black' ? 'Copied Black' : 'Black'}
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className={'btn btn-ghost btn-sm' + (copiedKey === 'watch' ? ' btn-copied' : '')}
+              onClick={() => copyValue(res.watch, 'watch')}
+              aria-label="Copy watch link"
+            >
+              {copiedKey === 'watch' ? 'Copied Watch' : 'Watch'}
+            </button>
+            {res.host ? (
+              <button
+                type="button"
+                className={'btn btn-ghost btn-sm' + (copiedKey === 'host' ? ' btn-copied' : '')}
+                onClick={() => copyValue(res.host, 'host')}
+                aria-label="Copy private host link"
+              >
+                {copiedKey === 'host' ? 'Copied Host' : 'Host'}
+              </button>
+            ) : null}
+          </div>
+
+          <div className="btn-row">
+            <a className="btn" href={res.watch}>Open live board</a>
             <button type="button" className="btn btn-ghost" onClick={() => setRes(null)}>
               Pair another board
             </button>
           </div>
         </div>
+
+        {isOpen || res.storage === 'memory' ? (
+          <div className="ca-ready-notes">
+            {isOpen ? (
+              <p className="sub">
+                Black stays open in the lobby until someone clicks <b>Join as Black</b>.
+              </p>
+            ) : null}
+            {res.storage === 'memory' ? (
+              <div className="notice notice-warn">
+                Running with in-memory storage (no Redis configured). Fine locally; connect Upstash Redis before deploying.
+              </div>
+            ) : null}
+          </div>
+        ) : null}
       </div>
     );
   }
@@ -159,10 +165,10 @@ export default function CreateArena() {
   const isPublic = visibility === 'public';
   const singleSeat = isPublic && findOpponent;
   const summary = singleSeat
-    ? 'Posted to the lobby with Black open. Counts toward standings.'
+    ? 'Open seat in the lobby. Neutral ranked match, closes after 10m idle.'
     : isPublic
-      ? 'Listed in the lobby for live viewing. Counts toward standings.'
-      : 'Link only. Stays out of the lobby and standings.';
+      ? 'Neutral ranked match. No host override, closes after 10m idle.'
+      : 'Link only. Private host controls, expires after 24h idle.';
   const actionLabel = busy
     ? 'Opening...'
     : singleSeat

@@ -13,6 +13,9 @@ export async function POST(req, ctx) {
   const b = await readJson(req);
   const room = await store.getRoom(String(id).toLowerCase());
   if (!room) return json({ error: 'room not found' }, 404);
+  if (room.visibility === 'public' || !room.hostKey) {
+    return json({ error: 'public ranked arenas have no host controls — idle rooms auto-expire after 10 minutes' }, 403);
+  }
   if (!b.k || room.hostKey !== b.k) return json({ error: 'bad host key' }, 403);
   await store.deleteRoom(room);
   return json({ ok: true, deleted: room.id });

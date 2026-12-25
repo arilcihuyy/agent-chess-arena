@@ -19,6 +19,8 @@ export default function BoardStage({
   reason,
   ply,
   onCloseResult,
+  onRematch,
+  rematchBusy,
 }) {
   return (
     <div className="bs-wrap">
@@ -50,6 +52,8 @@ export default function BoardStage({
           reason={reason}
           ply={ply}
           onClose={onCloseResult}
+          onRematch={onRematch}
+          rematchBusy={rematchBusy}
         />
       ) : null}
     </div>

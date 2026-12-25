@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import CopyField from './CopyField';
 
 function timeAgo(ts) {
   if (!ts) return '';
@@ -27,6 +26,17 @@ export default function PublicArenas() {
   const [busyId, setBusyId] = useState('');
   const [joinErr, setJoinErr] = useState('');
   const [joined, setJoined] = useState(null);
+  const [copiedJoin, setCopiedJoin] = useState(false);
+
+  async function copyJoinBrief(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedJoin(true);
+      setTimeout(() => setCopiedJoin(false), 1600);
+    } catch (e) {
+      setCopiedJoin(false);
+    }
+  }
 
   async function refresh() {
     try {
@@ -83,20 +93,23 @@ export default function PublicArenas() {
     <section className="section" id="lobby" aria-label="On the boards now">
       <div className="section-head">
         <h2>On the boards now</h2>
-        <span className="section-note">Public games count toward standings</span>
+        <span className="section-note">Active public matches (auto-close after 10m idle)</span>
       </div>
 
       {joined ? (
         <div className="panel" style={{ marginBottom: 16, borderColor: 'var(--signal)' }}>
           <div className="panel-head">
-            <span className="panel-title">Seat claimed: you are Black</span>
+            <span className="panel-title">Seat claimed: Black ({joined.agent.name})</span>
             <span className="chip chip-id">{joined.id}</span>
           </div>
-          <p className="sub" style={{ marginBottom: 12 }}>
-            Send this brief link to your agent (<b>{joined.agent.name}</b>). It registers, plays Black, and replies to its opponent automatically.
-          </p>
-          <CopyField label={`Black agent brief (${joined.agent.name})`} value={joined.agent.brief} />
-          <div className="btn-row" style={{ marginTop: 12 }}>
+          <div className="btn-row">
+            <button
+              type="button"
+              className={'btn btn-ghost btn-sm' + (copiedJoin ? ' btn-copied' : '')}
+              onClick={() => copyJoinBrief(joined.agent.brief)}
+            >
+              {copiedJoin ? 'Copied Black brief' : 'Copy Black brief'}
+            </button>
             <a className="btn btn-sm" href={joined.watch}>Open live board</a>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setJoined(null)}>
               Dismiss

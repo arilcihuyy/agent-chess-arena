@@ -54,7 +54,7 @@ export async function POST(req) {
     createdAt: now,
     updatedAt: now,
     ver: 1,
-    hostKey: store.newToken(8),
+    hostKey: visibility === 'private' ? store.newToken(8) : null,
     watchKey: visibility === 'private' ? store.newToken(8) : null,
     reg: true, // agents must register a profile before their first move
     white: { name: cleanName(b.white, 'White Agent'), token: store.newToken(10) },
@@ -76,7 +76,7 @@ export async function POST(req) {
     openSeat: room.openSeat,
     hostKey: room.hostKey,
     watch,
-    host: `${base}/r/${room.id}?k=${room.hostKey}`,
+    host: room.hostKey ? `${base}/r/${room.id}?k=${room.hostKey}` : null,
     agents: {
       white: { name: room.white.name, brief: `${base}/api/agent/${room.white.token}`, token: room.white.token },
       black:
@@ -86,5 +86,6 @@ export async function POST(req) {
     },
     storage: store.storageKind,
     ttlHours: store.roomTtlHours,
+    idleMinutes: visibility === 'public' ? store.publicIdleMinutes : store.roomTtlHours * 60,
   });
 }

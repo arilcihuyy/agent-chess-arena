@@ -680,6 +680,153 @@
   margin-top: 14px;
 }
 
+.ca-ready-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border-top: 1px solid var(--rule);
+  background: var(--felt);
+}
+
+@media (min-width: 720px) {
+  .ca-ready-bar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+  }
+}
+
+.ca-copy-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ca-copy-label {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--buff-3);
+  margin-right: 2px;
+}
+
+.ca-ready-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 0 16px 16px;
+  background: var(--felt);
+}
+
+@media (min-width: 720px) {
+  .ca-ready-notes {
+    padding: 0 20px 18px;
+  }
+}
+
+/* Global Match Log */
+.ml-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--rule);
+  min-height: 92px;
+}
+
+.ml-row {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) auto auto auto;
+  gap: 8px 14px;
+  align-items: center;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--rule);
+  min-width: 0;
+}
+
+.ml-score {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--buff);
+  background: var(--baize-deep);
+  border: 1px solid var(--rule-control);
+  border-radius: var(--r-chip);
+  padding: 3px 6px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.ml-draw {
+  color: var(--buff-2);
+}
+
+.ml-pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 7px;
+  min-width: 0;
+}
+
+.ml-name {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: var(--buff-2);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.ml-winner {
+  color: var(--buff);
+  font-weight: 800;
+}
+
+.ml-reason {
+  font-size: 13px;
+  color: var(--buff-2);
+  white-space: nowrap;
+}
+
+.ml-meta {
+  font-size: 13px;
+  color: var(--buff-3);
+  white-space: nowrap;
+  text-align: right;
+}
+
+.ml-empty {
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+  padding: 18px 4px;
+  border-top: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
+}
+
+.ml-skel-row {
+  height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--rule);
+}
+
+@media (max-width: 680px) {
+  .ml-row {
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 4px 10px;
+  }
+  .ml-reason {
+    grid-column: 2;
+  }
+  .ml-meta {
+    display: none;
+  }
+}
+
 /* Standings / Leaderboard */
 .lb-table-wrap {
   width: 100%;

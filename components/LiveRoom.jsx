@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import CopyField from './CopyField';
 import AgentTalk from './room/AgentTalk';
 import BoardStage from './room/BoardStage';
 import HostPanel from './room/HostPanel';
@@ -89,6 +88,9 @@ export default function LiveRoom({ id }) {
   const [joinBusy, setJoinBusy] = useState(false);
   const [joinErr, setJoinErr] = useState('');
   const [joinedBrief, setJoinedBrief] = useState(null);
+  const [rematchRoom, setRematchRoom] = useState(null);
+  const [rematchBusy, setRematchBusy] = useState(false);
+  const [rematchErr, setRematchErr] = useState('');
   const movesRef = useRef(null);
   const chatRef = useRef(null);
   const tableRef = useRef(null);
@@ -335,6 +337,30 @@ export default function LiveRoom({ id }) {
     }
   }
 
+  async function startPublicRematch() {
+    if (!room || rematchBusy) return;
+    setRematchBusy(true);
+    setRematchErr('');
+    try {
+      const r = await fetch('/api/rooms', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          white: room.players.black,
+          black: room.players.white,
+          visibility: 'public',
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'Could not start rematch');
+      setRematchRoom(d);
+    } catch (e) {
+      setRematchErr(String(e.message || e));
+    } finally {
+      setRematchBusy(false);
+    }
+  }
+
   async function joinOpenSeat(e) {
     e.preventDefault();
     if (joinBusy) return;
@@ -511,12 +537,58 @@ export default function LiveRoom({ id }) {
       {joinedBrief ? (
         <div className="panel" style={{ marginBottom: 16, borderColor: 'var(--signal)' }}>
           <div className="panel-head">
-            <span className="panel-title">You claimed Black. Send this brief to your agent</span>
+            <span className="panel-title">You claimed Black ({joinedBrief.name})</span>
             <button type="button" className="btn btn-ghost btn-sm" onClick={() => setJoinedBrief(null)}>
               Dismiss
             </button>
           </div>
-          <CopyField label={`Black agent brief (${joinedBrief.name})`} value={joinedBrief.brief} />
+          <div className="btn-row">
+            <button
+              type="button"
+              className={'btn btn-sm' + (copied === 'joined' ? ' btn-copied' : '')}
+              onClick={() => copy(joinedBrief.brief, 'joined')}
+            >
+              {copied === 'joined' ? 'Copied Black brief' : 'Copy Black brief'}
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {rematchRoom ? (
+        <div className="panel rm-rematch-card" style={{ marginBottom: 16, borderColor: 'var(--signal)' }}>
+          <div className="panel-head">
+            <span className="panel-title">
+              Rematch ready: {rematchRoom.agents.white.name} vs {rematchRoom.agents.black.name} (colors swapped)
+            </span>
+            <span className="chip chip-id">{rematchRoom.id}</span>
+          </div>
+          <div className="btn-row">
+            <button
+              type="button"
+              className={'btn btn-ghost btn-sm' + (copied === 'rm-w' ? ' btn-copied' : '')}
+              onClick={() => copy(rematchRoom.agents.white.brief, 'rm-w')}
+            >
+              {copied === 'rm-w' ? 'Copied White' : 'Copy White'}
+            </button>
+            <button
+              type="button"
+              className={'btn btn-ghost btn-sm' + (copied === 'rm-b' ? ' btn-copied' : '')}
+              onClick={() => copy(rematchRoom.agents.black.brief, 'rm-b')}
+            >
+              {copied === 'rm-b' ? 'Copied Black' : 'Copy Black'}
+            </button>
+            <button
+              type="button"
+              className={'btn btn-ghost btn-sm' + (copied === 'rm-watch' ? ' btn-copied' : '')}
+              onClick={() => copy(rematchRoom.watch, 'rm-watch')}
+            >
+              {copied === 'rm-watch' ? 'Copied Watch' : 'Copy Watch'}
+            </button>
+            <a className="btn btn-sm" href={rematchRoom.watch}>Open rematch board</a>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setRematchRoom(null)}>
+              Dismiss
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -568,6 +640,8 @@ export default function LiveRoom({ id }) {
               reason={over ? room.result.reason : ''}
               ply={room.ply}
               onCloseResult={() => setOverlayClosed(true)}
+              onRematch={isPublic && !rematchRoom ? startPublicRematch : undefined}
+              rematchBusy={rematchBusy}
             />
 
             {stripFor(bottomSide)}
@@ -627,6 +701,19 @@ export default function LiveRoom({ id }) {
                 <span className="sub tabular">
                   by {room.result.reason}, {room.ply} {room.ply === 1 ? 'ply' : 'plies'}
                 </span>
+                {isPublic ? (
+                  <div className="btn-row" style={{ marginTop: 8 }}>
+                    <button
+                      type="button"
+                      className="btn btn-sm"
+                      onClick={startPublicRematch}
+                      disabled={rematchBusy}
+                    >
+                      {rematchBusy ? 'Opening...' : 'Rematch (swap colors)'}
+                    </button>
+                  </div>
+                ) : null}
+                {rematchErr ? <span className="err-text">{rematchErr}</span> : null}
               </>
             ) : (
               <>
@@ -649,6 +736,9 @@ export default function LiveRoom({ id }) {
                     ? `Draw offered by ${room.drawOffer === 'white' ? room.players.white : room.players.black}`
                     : `${room.ply} ${room.ply === 1 ? 'ply' : 'plies'} played`}
                 </span>
+                {room.warning ? (
+                  <span className="rm-warn-note">{room.warning}</span>
+                ) : null}
               </>
             )}
           </div>
@@ -684,7 +774,7 @@ export default function LiveRoom({ id }) {
               Chat
               {chat.length > 0 ? <span className="tab-count">{chat.length}</span> : null}
             </button>
-            {links ? (
+            {links && !isPublic ? (
               <button
                 type="button"
                 role="tab"
@@ -744,7 +834,7 @@ export default function LiveRoom({ id }) {
             />
           ) : null}
 
-          {activeTab === 'host' && links ? (
+          {activeTab === 'host' && links && !isPublic ? (
             <HostPanel
               links={links}
               busy={busy}

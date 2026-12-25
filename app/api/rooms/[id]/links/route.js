@@ -13,6 +13,9 @@ export async function GET(req, ctx) {
   const k = new URL(req.url).searchParams.get('k') || '';
   const room = await store.getRoom(String(id).toLowerCase());
   if (!room) return json({ error: 'room not found' }, 404);
+  if (room.visibility === 'public' || !room.hostKey) {
+    return json({ error: 'public ranked arenas have no host controls' }, 403);
+  }
   if (!k || room.hostKey !== k) return json({ error: 'bad host key' }, 403);
 
   const base = baseUrl(req);

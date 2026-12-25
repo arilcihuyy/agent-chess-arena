@@ -15,6 +15,9 @@ export async function POST(req, ctx) {
   const roomId = String(id).toLowerCase();
 
   const out = await mutateRoom(store, roomId, (room) => {
+    if (room.visibility === 'public' || !room.hostKey) {
+      return { error: 'public ranked arenas have no host controls — start a new rematch board instead', code: 403 };
+    }
     if (!b.k || room.hostKey !== b.k) return { error: 'bad host key', code: 403 };
     Object.assign(room, newGameFields());
     room.updatedAt = Date.now();

@@ -330,6 +330,13 @@
   color: var(--buff-2);
 }
 
+.rb-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
 .rb-close {
   width: 38px;
   height: 38px;
@@ -342,6 +349,17 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.rm-warn-note {
+  margin-top: 6px;
+  padding: 8px 10px;
+  border-radius: var(--r-chip);
+  border: 1px solid var(--signal);
+  background: var(--baize-deep);
+  color: var(--buff);
+  font-size: 13px;
+  line-height: 1.4;
 }
 
 @media (hover: hover) and (pointer: fine) {

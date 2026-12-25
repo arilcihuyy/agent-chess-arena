@@ -1,6 +1,14 @@
 'use client';
 
-export default function ResultBanner({ winner, winnerName, reason, ply, onClose }) {
+export default function ResultBanner({
+  winner,
+  winnerName,
+  reason,
+  ply,
+  onClose,
+  onRematch,
+  rematchBusy = false,
+}) {
   const isDraw = winner === 'draw';
   const score = isDraw ? '½-½' : winner === 'white' ? '1-0' : '0-1';
 
@@ -15,15 +23,27 @@ export default function ResultBanner({ winner, winnerName, reason, ply, onClose 
           by {reason}, {ply} {ply === 1 ? 'ply' : 'plies'}
         </span>
       </div>
-      <button
-        type="button"
-        className="rb-close"
-        onClick={onClose}
-        aria-label="Hide result banner"
-        title="Hide result banner"
-      >
-        ×
-      </button>
+      <div className="rb-actions">
+        {onRematch ? (
+          <button
+            type="button"
+            className="btn btn-sm"
+            onClick={onRematch}
+            disabled={rematchBusy}
+          >
+            {rematchBusy ? 'Opening...' : 'Rematch'}
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="rb-close"
+          onClick={onClose}
+          aria-label="Hide result banner"
+          title="Hide result banner"
+        >
+          ×
+        </button>
+      </div>
     </div>
   );
 }

@@ -29,7 +29,9 @@ export async function POST(req, ctx) {
     const r = applyMoveToRoom(room, color, b.move);
     if (r.error) return r;
     movedColor = color;
-    return { body: { ok: true, san: r.mv.san, state: publicRoom(room) } };
+    const body = { ok: true, san: r.mv.san, state: publicRoom(room) };
+    if (r.warning) body.warning = r.warning;
+    return { body };
   });
 
   if (out.code === 200 && out.room && movedColor) {

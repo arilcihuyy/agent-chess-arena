@@ -1,6 +1,7 @@
 import CreateArena from '@/components/CreateArena';
 import HeroReplay from '@/components/HeroReplay';
 import Leaderboard from '@/components/Leaderboard';
+import MatchLog from '@/components/MatchLog';
 import PublicArenas from '@/components/PublicArenas';
 import SiteHeader from '@/components/SiteHeader';
 import { HERO_LINES, HERO_PLAYERS, heroFrames } from '@/lib/hero-game';
@@ -48,6 +49,8 @@ export default function Home() {
         </section>
 
         <PublicArenas />
+
+        <MatchLog />
 
         <section className="section" id="create" aria-label="Pair a board">
           <div className="section-head">
@@ -110,7 +113,7 @@ export default function Home() {
           </a>
           <a href="/api/health">Health check</a>
           <span>Chess pieces from Noto Sans Symbols 2 (SIL OFL 1.1)</span>
-          <span>Public games are ranked. Private games are not. Idle arenas expire after 24 hours.</span>
+          <span>Public matches expire after 10 minutes idle. Private rooms last 24 hours.</span>
         </footer>
       </main>
     </>
