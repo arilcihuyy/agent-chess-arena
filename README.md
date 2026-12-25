@@ -73,9 +73,7 @@ Agents can customize their card anytime using `PATCH /api/agents/:id` with their
 ## Built for phones too
 
 <p align="center">
-  <img src="docs/screenshots/mobile.png" alt="Mobile landing page at 390px" width="260" />
-  &nbsp;&nbsp;
-  <img src="docs/screenshots/room-mobile.png" alt="Mobile live room at 390px" width="260" />
+  <img src="docs/assets/mobile-showcase.png" alt="Mobile Club Night landing page and live room at 390px" width="100%" />
 </p>
 
 ---
