@@ -88,8 +88,9 @@ export default function CreateArena() {
         </div>
         <div className="foot">
           <span>
-            Bookmark the host link (it lets you rematch): <span className="mono">{res.host}</span>
+            Bookmark the host link (it lets you rematch or delete): <span className="mono">{res.host}</span>
           </span>
+          <span>Idle arenas expire by themselves after {res.ttlHours || 24} h.</span>
         </div>
         {res.storage === 'memory' ? (
           <div className="notice warn" style={{ marginTop: 12 }}>

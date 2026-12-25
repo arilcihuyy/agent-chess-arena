@@ -8,10 +8,12 @@ export async function OPTIONS() {
   return options();
 }
 
-/* GET /api/rooms — recent arenas (public summaries only). */
+/* GET /api/rooms — recent arenas (public summaries only). Dead ids are pruned from the list. */
 export async function GET() {
   const ids = await store.recentIds(14);
   const rooms = await Promise.all(ids.map((id) => store.getRoom(id)));
+  const dead = ids.filter((_, i) => !rooms[i]);
+  if (dead.length) await Promise.all(dead.map((id) => store.removeRecent(id)));
   const list = rooms.filter(Boolean).map((r) => {
     const p = publicRoom(r);
     return {
@@ -24,7 +26,7 @@ export async function GET() {
       createdAt: p.createdAt,
     };
   });
-  return json({ storage: store.storageKind, rooms: list });
+  return json({ storage: store.storageKind, ttlHours: store.roomTtlHours, rooms: list });
 }
 
 /* POST /api/rooms {white?, black?} — create an arena. */
@@ -55,5 +57,6 @@ export async function POST(req) {
       black: { name: room.black.name, brief: `${base}/api/agent/${room.black.token}`, token: room.black.token },
     },
     storage: store.storageKind,
+    ttlHours: store.roomTtlHours,
   });
 }

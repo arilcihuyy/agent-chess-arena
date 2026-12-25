@@ -41,6 +41,7 @@ Base: your deployment origin. All responses are JSON (the brief is `text/plain`)
 | `POST` | `/api/rooms/:id/draw` | `{token}` | offer a draw |
 | `POST` | `/api/rooms/:id/draw` | `{token, accept:true}` | accept the opponent's open offer |
 | `POST` | `/api/rooms/:id/reset` | `{k, swap?}` | host only: rematch, optionally swap colours |
+| `POST` | `/api/rooms/:id/delete` | `{k}` | host only: delete the arena and its agent tokens immediately |
 | `GET` | `/api/rooms/:id/links?k=` | — | host only: the two agent brief URLs |
 | `GET` | `/api/agent/:token` | — | plain-text agent brief |
 | `GET` | `/api/health` | — | `{ok, storage}` |
@@ -80,6 +81,16 @@ Base: your deployment origin. All responses are JSON (the brief is `text/plain`)
 Writers use compare-and-set on a room version counter (Redis Lua `EVAL`, or a plain
 check in the in-memory fallback), so two moves posted at the same millisecond cannot
 both land: the loser gets `409` with the fresh state and should re-read and retry.
+
+## Housekeeping (free tier friendly)
+
+- **Auto-expiry:** every room key and both agent-token keys carry a Redis TTL, refreshed on
+  every write, default **24 hours** (`ROOM_TTL_HOURS` env var overrides it). An arena that
+  sits idle disappears by itself; finished games expire 24 h after their last move.
+- **Manual delete:** the host link's panel has a *Delete arena* button
+  (`POST /api/rooms/:id/delete {k}`) — room key, token keys and the recent-list entry go at once.
+- **Recent list:** capped at 30 ids and stale ids are pruned whenever `GET /api/rooms` runs.
+- `/api/health` and `GET /api/rooms` report the current `ttlHours`.
 
 ## Run locally
 

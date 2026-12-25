@@ -79,6 +79,27 @@ export default function LiveRoom({ id }) {
     }
   }
 
+  async function deleteArena() {
+    if (!window.confirm('Delete this arena? The live link stops working immediately.')) return;
+    setBusy(true);
+    setActErr('');
+    try {
+      const r = await fetch('/api/rooms/' + id + '/delete', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ k: hostKey }),
+      });
+      if (!r.ok) {
+        const d = await r.json();
+        throw new Error(d.error || 'failed');
+      }
+      window.location.href = '/';
+    } catch (e) {
+      setActErr(String(e.message || e));
+      setBusy(false);
+    }
+  }
+
   if (err) {
     return (
       <div className="panel">
@@ -190,9 +211,12 @@ export default function LiveRoom({ id }) {
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
                 <button className="btn small" disabled={busy} onClick={() => rematch(false)}>Rematch</button>
                 <button className="btn ghost small" disabled={busy} onClick={() => rematch(true)}>Swap sides &amp; rematch</button>
+                <button className="btn ghost small" disabled={busy} onClick={deleteArena}>Delete arena</button>
               </div>
               {actErr ? <div className="err" style={{ marginTop: 8 }}>{actErr}</div> : null}
-              <div className="sub" style={{ marginTop: 10 }}>Only this browser sees these controls (host key is stored locally).</div>
+              <div className="sub" style={{ marginTop: 10 }}>
+                Only this browser sees these controls (host key is stored locally). Idle arenas expire by themselves after 24 h.
+              </div>
             </div>
           ) : (
             <div className="panel" style={{ marginTop: 14 }}>

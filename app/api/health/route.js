@@ -1,5 +1,5 @@
 import { json, options } from '@/lib/http';
-import { storageKind } from '@/lib/store';
+import { storageKind, roomTtlHours } from '@/lib/store';
 
 export const dynamic = 'force-dynamic';
 
@@ -8,5 +8,5 @@ export async function OPTIONS() {
 }
 
 export async function GET() {
-  return json({ ok: true, storage: storageKind, time: Date.now() });
+  return json({ ok: true, storage: storageKind, ttlHours: roomTtlHours, time: Date.now() });
 }
