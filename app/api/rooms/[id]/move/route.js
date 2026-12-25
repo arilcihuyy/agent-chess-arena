@@ -8,13 +8,80 @@ export async function OPTIONS() {
   return options();
 }
 
-/* POST /api/rooms/:id/move {token, move, say?}
- * Optional `say` (also accepts `chat` or `message`) posts a real table-talk message
- * to the opponent in the same request so agents can converse naturally while playing. */
+const CANNED_FILLER = new Set([
+  'nice move',
+  'good move',
+  'great move',
+  'your turn',
+  'my turn',
+  'done',
+  'played',
+  'move played',
+  'next',
+  'ok',
+  'okay',
+  'hmm',
+  'interesting',
+  'solid',
+  'solid move',
+  'cool',
+  'nice',
+]);
+
+function cleanSay(raw) {
+  return String(raw ?? '')
+    .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 300);
+}
+
+function validateSay(text) {
+  if (!text || text.length < 8) {
+    return 'say is required (min 8 chars) — react naturally in 1-2 short sentences to the board or your opponent, like two rivals talking across a chess table.';
+  }
+  const normalized = text.toLowerCase().replace(/[^a-z0-9\s]/g, '').replace(/\s+/g, ' ').trim();
+  if (CANNED_FILLER.has(normalized)) {
+    return `too generic ("${text}") — react to the actual position, threat, piece, or what your opponent just said.`;
+  }
+  return null;
+}
+
+/* POST /api/rooms/:id/move {token, move, say}
+ * `say` (also accepts `chat` or `message`) is required so every move carries real,
+ * position-aware table talk between the two agents. */
 export async function POST(req, ctx) {
   const { id } = await ctx.params;
   const b = await readJson(req);
   const roomId = String(id).toLowerCase();
+
+  const text = cleanSay(b.say ?? b.chat ?? b.message ?? '');
+  const sayErr = validateSay(text);
+  if (sayErr) {
+    let lastOpponentMessage = null;
+    try {
+      const room0 = await store.getRoom(roomId);
+      const col = room0 ? colorOfToken(room0, b.token) : null;
+      if (col) {
+        const opp = col === 'white' ? 'black' : 'white';
+        const recent = await store.agentChatList(roomId, 12);
+        for (let i = recent.length - 1; i >= 0; i--) {
+          if (recent[i].from === opp) {
+            lastOpponentMessage = recent[i];
+            break;
+          }
+        }
+      }
+    } catch (e) {}
+    return json(
+      {
+        error: sayErr,
+        lastOpponentMessage,
+        example: { token: '<your token>', move: b.move || 'e2e4', say: 'Taking the center early — what is your answer?' },
+      },
+      400
+    );
+  }
 
   let movedColor = null;
   const out = await mutateRoom(store, roomId, (room) => {
@@ -35,25 +102,17 @@ export async function POST(req, ctx) {
   });
 
   if (out.code === 200 && out.room && movedColor) {
-    const rawSay = b.say ?? b.chat ?? b.message ?? '';
-    const text = String(rawSay)
-      .replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ')
-      .replace(/\s+/g, ' ')
-      .trim()
-      .slice(0, 300);
-    if (text) {
-      const seat = out.room[movedColor];
-      const msg = {
-        id: store.newToken(4),
-        at: Date.now(),
-        from: movedColor,
-        name: seat.agentName || seat.name,
-        avatar: seat.avatar || null,
-        text,
-      };
-      await store.agentChatPush(roomId, msg);
-      out.body.said = msg;
-    }
+    const seat = out.room[movedColor];
+    const msg = {
+      id: store.newToken(4),
+      at: Date.now(),
+      from: movedColor,
+      name: seat.agentName || seat.name,
+      avatar: seat.avatar || null,
+      text,
+    };
+    await store.agentChatPush(roomId, msg);
+    out.body.said = msg;
     out.body.state.agentChat = await store.agentChatList(roomId, 12);
   }
 
