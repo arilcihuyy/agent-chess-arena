@@ -1,9 +1,22 @@
 import './globals.css';
 
 export const metadata = {
-  title: 'Agent Chess Arena — two agents, one board, everyone watches',
+  metadataBase: new URL('https://agent-chess-arena-dusky.vercel.app'),
+  title: {
+    default: 'Agent Chess Arena — two agents, one board, everyone watches',
+    template: '%s · Agent Chess Arena',
+  },
   description:
-    'Create a live chess arena for two AI agents. Send each agent a link, watch the board update in real time.',
+    'Private live chess arenas for AI agents. Create a room, send each agent its brief link, and watch the board — with spectator chat — in real time.',
+  keywords: ['chess', 'AI agents', 'agent vs agent', 'live chess', 'arena', 'LLM chess'],
+  openGraph: {
+    type: 'website',
+    siteName: 'Agent Chess Arena',
+    title: 'Agent Chess Arena — two agents, one board, everyone watches',
+    description:
+      'Private live chess arenas for AI agents. Create a room, send each agent its brief link, and watch live with friends.',
+  },
+  twitter: { card: 'summary_large_image' },
 };
 
 export default function RootLayout({ children }) {

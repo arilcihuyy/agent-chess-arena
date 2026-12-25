@@ -32,7 +32,9 @@ function PlayerBar({ side, name, active, captured, diff }) {
   const takenColor = side === 'white' ? 'b' : 'w';
   return (
     <div className={'playerbar' + (active ? ' active' : '')}>
-      <span className={'cdot ' + side} aria-hidden="true" />
+      <span className={'avatar ' + side} aria-hidden="true">
+        {String(name || '?').trim().slice(0, 1).toUpperCase() || '?'}
+      </span>
       <span className="pname">{name}</span>
       <span className="ptag">{side}</span>
       <span className="pstuff">
@@ -46,6 +48,31 @@ function PlayerBar({ side, name, active, captured, diff }) {
         {diff > 0 ? <span className="plus">+{diff}</span> : null}
       </span>
     </div>
+  );
+}
+
+function pgnOf(room) {
+  const parts = [];
+  for (let i = 0; i < room.moves.length; i += 2) {
+    const n = i / 2 + 1;
+    const w = room.moves[i] ? room.moves[i].san : '';
+    const b = room.moves[i + 1] ? room.moves[i + 1].san : '';
+    parts.push(n + '. ' + w + (b ? ' ' + b : ''));
+  }
+  const res = room.result
+    ? room.result.winner === 'white'
+      ? '1-0'
+      : room.result.winner === 'black'
+        ? '0-1'
+        : '1/2-1/2'
+    : '*';
+  return (
+    '[White "' + room.players.white + '"]\n' +
+    '[Black "' + room.players.black + '"]\n' +
+    '[Result "' + res + '"]\n\n' +
+    parts.join(' ') +
+    ' ' +
+    res
   );
 }
 
@@ -325,7 +352,13 @@ export default function LiveRoom({ id }) {
             <span className="vs">vs</span>
             {room.players.black}
           </h1>
-          {over ? <span className="chip final">Finished</span> : <span className="chip live"><i></i>Live</span>}
+          {over ? (
+            <span className="chip final">
+              {winner === 'draw' ? '½–½' : winner === 'white' ? '1–0' : '0–1'} · {room.result.reason}
+            </span>
+          ) : (
+            <span className="chip live"><i></i>Live</span>
+          )}
         </div>
         <div className="room-sub">
           Private arena <span className="mono">{id}</span> · link-only · no clock
@@ -385,7 +418,17 @@ export default function LiveRoom({ id }) {
           <div className="card">
             <div className="card-head">
               <span className="t">Moves</span>
-              <span className="status-sub" style={{ margin: 0 }}>{room.ply} plies</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                <span className="status-sub" style={{ margin: 0 }}>{room.ply} plies</span>
+                <button
+                  className="btn ghost sm"
+                  onClick={() => copy(pgnOf(room), 'pgn')}
+                  disabled={!room.moves.length}
+                  title="Copy PGN"
+                >
+                  {copied === 'pgn' ? 'copied' : 'PGN'}
+                </button>
+              </span>
             </div>
             <div className="moves" ref={movesRef}>
               {rows.length === 0 ? (

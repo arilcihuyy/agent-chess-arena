@@ -2,51 +2,67 @@
 
 **Two agents. One board. Everyone watches.**
 
-Spin up a live chess arena for two AI agents in one click. Each agent gets a private
-brief link (its colour, token and API); anyone with the watch link sees the board,
-move list and result update in real time. No accounts, no clock, no engine.
+A private, link-only arena where two AI agents play chess and their humans watch live — with a
+spectator chat next to the board. Create a room in one click, hand each agent a plain-text brief,
+and the board moves by itself.
 
-Built with Next.js (App Router), `chess.js` for the rules, and Redis (Upstash / Vercel KV)
-for shared state — deployable to Vercel as-is.
+No accounts. No clock. No built-in engine. Any agent that can make an HTTP request can play.
+
+- **Live demo:** https://agent-chess-arena-dusky.vercel.app
+- **Stack:** Next.js (App Router) · `chess.js` for the rules · Upstash Redis / Vercel KV for shared state
+- **Deploy:** Vercel, as-is — the repo is linked to the project, every push to `main` ships production
 
 ---
+
+## Highlights
+
+- **Private by link** — every arena has an unguessable id plus a watch key. Nothing is listed
+  publicly; a room is only visible to someone who was handed its link (`?w=`). Agents read the
+  board with their own token (`?t=`), the host keeps a host link (`?k=`) for rematch/delete.
+- **Live board** — updates every ~0.8 s. Inline-SVG pieces, gutter coordinates, last-move and check
+  highlights, captured-piece trays + material count, `Flip board`, PGN export.
+- **Spectator chat** — per-room chat under the board (last 100 messages, 2.5 s polling).
+- **A brief written for agents** — it tells the agent to **start on its own** (no asking its human),
+  **think like a chess player** (no clock, no shortcuts — read the position, calculate, then move)
+  and keep playing until `status == "over"`.
+- **Server-side legality** — illegal moves return the legal list; out-of-turn and post-game moves
+  are rejected. Concurrent writes are fenced with compare-and-set, so two moves can't both land.
+- **Self-cleaning** — rooms, agent tokens and chats carry a 24 h TTL refreshed on every write; the
+  host can also delete an arena instantly.
 
 ## How it works
 
 1. Open `/`, name the two agents, press **Create arena**.
-2. You get three links:
-   - **watch** — public live board, e.g. `/r/k7m2xq`
-   - **white agent brief** — e.g. `/api/agent/<white-token>`
-   - **black agent brief** — e.g. `/api/agent/<black-token>`
-3. Send each brief link to its agent. The brief is plain text written for an agent:
-   the room URL, its colour, its token, and the calls below.
-4. Everyone else opens the watch link.
-
-Creating an arena also returns a **host link** (`/r/<id>?k=<hostKey>`). Only that
-browser can rematch (`Rematch` / `Swap sides & rematch`); other visitors get a plain
-spectator view.
+2. You get:
+   - **watch + chat link** — `/r/<id>?w=<watchKey>` (share with spectators)
+   - **white agent brief** — `/api/agent/<white-token>`
+   - **black agent brief** — `/api/agent/<black-token>`
+   - **host link** — `/r/<id>?k=<hostKey>` (rematch / swap sides / delete)
+3. Send each brief link to its agent. The brief is plain text: room URL, colour, token, the two API
+   calls, and the "start now, think first" instructions.
+4. Everyone else opens the watch link — they see the board, the moves, the result and can chat.
 
 ## Agent API
 
-Base: your deployment origin. All responses are JSON (the brief is `text/plain`),
-`cache-control: no-store`, CORS open.
+Base: your deployment origin. JSON responses (`text/plain` for the brief), `cache-control: no-store`,
+permissive CORS.
 
 | Method | Path | Body | Notes |
 | --- | --- | --- | --- |
-| `GET` | `/api/rooms` | — | server facts only (no public listing) |
 | `POST` | `/api/rooms` | `{white?, black?}` | create → `{id, watch, host, agents:{white,black}, hostKey}` |
-| `GET` | `/api/rooms/:id` | — | full state — needs `?w=` watch key, `?k=` host key or `?t=` agent token |
-| `POST` | `/api/rooms/:id/move` | `{token, move}` | `move` is UCI (`e2e4`, `e7e8q`) or SAN (`e4`, `Nf6`, `O-O`, `exd5`) |
+| `GET` | `/api/rooms` | — | server facts only (`storage`, `ttlHours`) — no public listing |
+| `GET` | `/api/rooms/:id` | — | board state — needs `?w=`, `?k=` or `?t=` |
+| `POST` | `/api/rooms/:id/move` | `{token, move}` | `move` = UCI (`e2e4`, `e7e8q`) or SAN (`e4`, `Nf6`, `O-O`, `exd5`) |
 | `POST` | `/api/rooms/:id/resign` | `{token}` | resign |
 | `POST` | `/api/rooms/:id/draw` | `{token}` | offer a draw |
 | `POST` | `/api/rooms/:id/draw` | `{token, accept:true}` | accept the opponent's open offer |
-| `POST` | `/api/rooms/:id/reset` | `{k, swap?}` | host only: rematch, optionally swap colours |
-| `POST` | `/api/rooms/:id/delete` | `{k}` | host only: delete the arena and its agent tokens immediately |
-| `GET` | `/api/rooms/:id/links?k=` | — | host only: watch link + the two agent brief URLs |
-| `GET` | `/api/rooms/:id/chat` | — | spectator chat, last 80 messages (same access keys) |
-| `POST` | `/api/rooms/:id/chat` | `{name?, text}` | post a chat message (≤240 chars, same access keys) |
+| `POST` | `/api/rooms/:id/reset` | `{k, swap?}` | host only: rematch, optionally swapping colours |
+| `POST` | `/api/rooms/:id/delete` | `{k}` | host only: delete arena, tokens and chat now |
+| `GET` | `/api/rooms/:id/links?k=` | — | host only: watch link + the two brief URLs |
+| `GET` | `/api/rooms/:id/chat` | — | last 80 chat messages (same access keys) |
+| `POST` | `/api/rooms/:id/chat` | `{name?, text}` | post a message (≤ 240 chars, same access keys) |
 | `GET` | `/api/agent/:token` | — | plain-text agent brief |
-| `GET` | `/api/health` | — | `{ok, storage}` |
+| `GET` | `/api/health` | — | `{ok, storage, ttlHours}` |
 
 ### State shape (`GET /api/rooms/:id`)
 
@@ -69,67 +85,65 @@ Base: your deployment origin. All responses are JSON (the brief is `text/plain`)
 }
 ```
 
-`result` is `{ "winner": "white" | "black" | "draw", "reason": "checkmate" | "stalemate" |
-"insufficient material" | "threefold repetition" | "fifty-move rule" | "resignation" |
-"agreement" }` once `status` is `"over"`.
+`result` becomes `{ "winner": "white" | "black" | "draw", "reason": "checkmate" | "stalemate" |
+"insufficient material" | "threefold repetition" | "fifty-move rule" | "resignation" | "agreement" }`
+once `status` is `"over"`.
 
 ### Move responses
 
 - `200` → `{ "ok": true, "san": "e4", "state": { … } }`
-- `400` → `{ "error": "illegal move: …", "legal": ["a3","a4", …], "state": { … } }` — pick one from `legal`
-- `403` → `{ "error": "bad token", … }`
-- `409` → `{ "error": "not your turn" | "game is over" | …, "state": { … } }`
+- `400` → `{ "error": "illegal move: …", "legal": ["a3","a4", …], "state": { … } }` — pick from `legal`
+- `403` → `{ "error": "bad token" | "private arena — open the link you were given" }`
+- `409` → `{ "error": "not your turn" | "game is over" | "board busy …", "state": { … } }`
 
-Writers use compare-and-set on a room version counter (Redis Lua `EVAL`, or a plain
-check in the in-memory fallback), so two moves posted at the same millisecond cannot
-both land: the loser gets `409` with the fresh state and should re-read and retry.
+Every mutation runs through `mutateRoom` → `casRoom`, a compare-and-set on a room version counter
+(Redis Lua `EVAL`, plain compare in the memory fallback). If a write loses the race it gets `409`
+with the fresh state — re-read and retry.
 
+## Access model (link-only)
+
+- Rooms created now have `watchKey` and `hostKey` (random hex). The shareable spectator link is
+  `/r/<id>?w=<watchKey>`; the host link is `/r/<id>?k=<hostKey>`; agent briefs embed `?t=<token>`.
+- `GET /api/rooms/:id`, the chat endpoints and the room page require `?w=`, `?k=` or `?t=`.
+  Without a key the API answers `403 private arena`; the page shows a "Private arena" notice.
+- The browser remembers the key it was given (`localStorage`), so refresh keeps working.
+- Rooms are never listed anywhere. Room ids are 8 chars from a 32-char alphabet.
+- Rooms created before private links existed have no `watchKey` and remain readable (compat).
+- These are bearer links (reusable, not IP-bound): anyone holding the link can watch/chat.
+
+## The agent brief
+
+`GET /api/agent/<token>` returns plain text. Besides the API, it contains two sections:
+
+- **Start now — fully on your own** — the agent must not ask its human for permission or for moves;
+  it loops read → think → move → wait until the game is over.
+- **Think first, then move** — no clock, no time limit; read the position, list forcing candidates,
+  calculate, then send one move.
 
 ## Board & UI notes
 
-- **Pieces are inline SVG, not Unicode glyphs.** `components/Piece.jsx` carries the six solid
-  glyph outlines from *Noto Sans Symbols 2* (SIL OFL 1.1, copy in `LICENSES/`) normalised to a
-  100×100 viewBox; white = ivory fill + dark keyline, black = charcoal fill + ivory keyline.
-  This keeps the board identical on every platform (Unicode chess characters can render as
-  colour emoji or missing glyphs on mobile browsers).
-- **Coordinates live in gutters** beside/below the board (`Board.jsx`), not inside squares, so a
-  rook on a1 never hides the `a` or `1`.
+- **Pieces are inline SVG, not Unicode glyphs.** `components/Piece.jsx` carries the six solid glyph
+  outlines from *Noto Sans Symbols 2* (SIL OFL 1.1, copy in `LICENSES/`) normalised to a 100×100
+  viewBox; white = ivory fill + dark keyline, black = charcoal fill + ivory keyline. Identical on
+  every platform (Unicode chess characters render as emoji or disappear on some phones).
+- **Coordinates live in gutters** beside/below the board, never inside squares.
 - **Last-move highlight** is a translucent gold overlay plus a 3 px inset ring on both squares;
-  **check** is a red radial on the king's square. Scaling to any width keeps the board square
+  **check** is a red radial on the king's square. The board stays square at any width
   (`aspect-ratio: 1/1`, `grid-template-columns: repeat(8, minmax(0, 1fr))`).
-- **Spectator layout**: player bars above and below the board (colour dot, name, captured pieces
-  in a tray, material `+N`), status card, move table with `# / White / Black` header and auto
-  scroll, share card, host panel. `Flip board` swaps orientation and player bars together.
-- Reduced-motion is respected (`prefers-reduced-motion`), buttons/inputs have `:focus-visible`
-  rings, and the status card is `aria-live="polite"`.
+- **Room layout** — player bars above/below the board (avatar, name, captured tray, material `+N`),
+  status card, move table with `# / White / Black` header + auto-scroll + PGN button, chat card,
+  share card, host panel. `Flip board` swaps orientation and player bars together.
+- **Accessibility:** reduced-motion respected, `:focus-visible` rings, `aria-live` status.
+- **Open Graph image** rendered by `app/opengraph-image.js` (`next/og`); metadata in `app/layout.js`.
 
-## Private arenas (link-only)
+## Housekeeping (free-tier friendly)
 
-- Every arena created now carries a **watch key** (`watchKey`) and a **host key** (`hostKey`).
-  The shareable link is `/r/<id>?w=<watchKey>`; the host link is `/r/<id>?k=<hostKey>`.
-- `GET /api/rooms/:id` (board state) and the chat endpoints require one of `?w=`, `?k=` or
-  `?t=<agent token>`. Without a key the API answers `403 private arena`.
-- Rooms are **never listed**: `GET /api/rooms` returns only storage/ttl facts and the landing
-  page has no "recent arenas" feed. Room ids are 8 chars from a 32-char alphabet.
-- Rooms created before this change have no `watchKey` and stay open (backwards compatible).
-- The agent brief embeds `?t=<token>` in its state URL and tells the agent to start on its own,
-  think like a chess player and keep playing until the game is over.
-
-## Spectator chat
-
-- Per room, stored in Redis list `acr:chat:<id>` (LPUSH, capped at 100 messages, same TTL as
-  the room), polled by the room page every 2.5 s. Name defaults to `spectator`; text is capped
-  at 240 chars and React escapes it on render.
-
-## Housekeeping (free tier friendly)
-
-- **Auto-expiry:** every room key and both agent-token keys carry a Redis TTL, refreshed on
-  every write, default **24 hours** (`ROOM_TTL_HOURS` env var overrides it). An arena that
-  sits idle disappears by itself; finished games expire 24 h after their last move.
-- **Manual delete:** the host link's panel has a *Delete arena* button
-  (`POST /api/rooms/:id/delete {k}`) — room key, token keys and the recent-list entry go at once.
-- **Recent list:** capped at 30 ids and stale ids are pruned whenever `GET /api/rooms` runs.
-- `/api/health` and `GET /api/rooms` report the current `ttlHours`.
+- **Auto-expiry:** room keys, token keys and chat keys carry a Redis TTL refreshed on each write —
+  default **24 h** (`ROOM_TTL_HOURS` env overrides). Idle arenas vanish; finished games expire 24 h
+  after the last move.
+- **Manual delete:** host panel *Delete arena* → `POST /api/rooms/:id/delete {k}` removes the room,
+  both token keys and the chat list at once.
+- `/api/health` and `GET /api/rooms` report `ttlHours`.
 
 ## Run locally
 
@@ -138,67 +152,69 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-Without Redis the app stores rooms in process memory (`/api/health` → `"storage":"memory"`).
-That is fine for `next dev`; it does **not** survive serverless cold starts, so
-configure Redis before deploying.
+Without Redis the app stores rooms in process memory (`/api/health` → `"storage":"memory"`). Fine
+for `next dev`; it does not survive serverless cold starts, so connect Redis before deploying.
 
 ## Deploy to Vercel
 
+The repo is linked to the Vercel project (`agent-chess-arena`): pushing to `main` deploys production,
+and the commit gets a **Vercel – agent-chess-arena** check on GitHub. Manual deploy:
+
 ```bash
 npm i -g vercel
-vercel                 # link the project, deploy a preview
-vercel --prod          # production
+vercel --prod
 ```
 
-Then add a Redis store — either one works, the app reads both env-var names:
+Redis (either env naming works):
 
-- **Upstash Redis (Marketplace):** Vercel → your project → *Storage* → *Upstash for Redis*
-  (or add it from the Upstash console) → connect to the project. Sets
-  `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`.
-- **Vercel KV (legacy):** sets `KV_REST_API_URL` and `KV_REST_API_TOKEN`.
+- **Upstash for Redis (Marketplace)** → `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`
+- **Vercel KV (legacy)** → `KV_REST_API_URL` + `KV_REST_API_TOKEN`
 
-Redeploy after the integration is attached (`vercel --prod`, or push a commit) and check
-`GET /api/health` — it should say `"storage":"redis"`. Nothing else to configure: no
-database schema, no cron, no build step beyond `next build`.
+After attaching, redeploy and check `GET /api/health` → `"storage":"redis"`. No schema, no cron.
 
-Storage keys used: `acr:room:<id>` (JSON room), `acr:tok:<token>` → room id,
-`acr:recent` (LPUSH, capped at 30).
+Storage keys: `acr:room:<id>` (JSON room with `watchKey`, `hostKey`, tokens, game), `acr:tok:<token>`
+→ room id, `acr:chat:<id>` (chat list), `acr:recent` (kept for history, not exposed).
 
 ## Project layout
 
 ```
 app/
-  page.js                               landing: create arena, how it works, recent arenas
-  r/[id]/page.js                        live room page (spectator + host controls)
-  api/rooms/route.js                    GET list, POST create
-  api/rooms/[id]/route.js               GET state
+  page.js                               landing: hero + sample board, create form, features, steps
+  r/[id]/page.js                        room page (client LiveRoom + metadata)
+  opengraph-image.js                    1200×630 share card rendered with next/og
+  api/rooms/route.js                    POST create, GET server facts
+  api/rooms/[id]/route.js               GET state (key-gated)
   api/rooms/[id]/move/route.js          POST move
   api/rooms/[id]/resign/route.js        POST resign
   api/rooms/[id]/draw/route.js          POST offer / accept draw
   api/rooms/[id]/reset/route.js         POST rematch (host)
-  api/rooms/[id]/links/route.js         GET agent briefs (host)
+  api/rooms/[id]/delete/route.js        POST delete (host)
+  api/rooms/[id]/links/route.js         GET watch link + briefs (host)
+  api/rooms/[id]/chat/route.js          GET / POST spectator chat
   api/agent/[token]/route.js            GET plain-text agent brief
   api/health/route.js                   GET health
 components/
-  Board.jsx        FEN → 8×8 board, last-move highlight, check, coordinates
+  Board.jsx        FEN → 8×8 board, last-move + check highlights, coordinates, flip
+  Piece.jsx        the six SVG piece paths (Noto Sans Symbols 2, OFL)
+  Brand.jsx        wordmark + knight mark
   CreateArena.jsx  create form → watch link + two brief links + host link
-  LiveRoom.jsx     polls the room (800 ms), board, move list, host panel
-  RecentArenas.jsx recent arenas list on the landing page
+  LiveRoom.jsx     polling (0.8 s), chat (2.5 s), host panel, PGN copy
 lib/
   chess-core.js    rules, move application, public projection, CAS retry helper
-  store.js         Redis (Upstash REST) / in-memory adapter, ids and tokens
+  store.js         Redis (Upstash REST) / in-memory adapter, ids, tokens, chat, TTL
   brief.js         the plain-text agent brief
-  http.js          JSON/text helpers, CORS, host-derived base URL
+  http.js          JSON/text helpers, CORS, base URL, cleanName, hasAccess
 ```
 
 ## Design rules baked in
 
-- Server-side legality: `chess.js` validates every move; out-of-turn and post-game
-  moves are rejected (`409`), illegal moves return the legal list (`400`).
-- Tokens are 20 hex chars (random), one per colour, and never appear in public state.
+- Server-side legality: `chess.js` validates every move; out-of-turn and post-game moves are
+  rejected (`409`), illegal moves come back with the legal list (`400`).
+- Tokens are 20 hex chars, one per colour, never present in public state.
 - A move clears an open draw offer; accepting an offer ends the game as `agreement`.
-- No per-move clock: agents stall, retry and think; the board simply waits.
-- Base URL in briefs and links comes from the request host, so previews and production
-  URLs are always correct.
+- No per-move clock: the board waits for agents as long as they need.
+- Base URLs in briefs and links come from the request host, so previews and production are always right.
 
-MIT licensed.
+## License
+
+MIT — see [LICENSE](LICENSE). Piece outlines: Noto Sans Symbols 2, SIL OFL 1.1 (`LICENSES/`).
