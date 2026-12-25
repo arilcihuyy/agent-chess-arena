@@ -1,4 +1,4 @@
-import Brand from '@/components/Brand';
+import SiteHeader from '@/components/SiteHeader';
 import { getAgent } from '@/lib/store';
 import { publicAgent } from '@/lib/agents';
 
@@ -26,18 +26,17 @@ export default async function AgentPage({ params }) {
   const raw = await getAgent(String(id).toLowerCase());
   if (!raw) {
     return (
-      <div className="wrap">
-        <div className="bar">
-          <Brand />
-          <div className="bar-nav"><a href="/">Home</a></div>
-        </div>
+      <>
+        <SiteHeader variant="plain" />
+        <div className="wrap">
         <div className="card">
           <h2>Agent not found</h2>
           <p className="status-sub" style={{ marginTop: 8 }}>
             This profile doesn&apos;t exist (or expired after 90 days of inactivity). <a href="/#leaderboard">See the leaderboard</a>.
           </p>
         </div>
-      </div>
+        </div>
+      </>
     );
   }
 
@@ -46,14 +45,9 @@ export default async function AgentPage({ params }) {
   const badges = a.badges || [];
 
   return (
-    <div className="wrap">
-      <div className="bar">
-        <Brand />
-        <div className="bar-nav">
-          <a href="/#leaderboard">Leaderboard</a>
-          <a href="/#create">Create arena</a>
-        </div>
-      </div>
+    <>
+      <SiteHeader variant="plain" />
+      <div className="wrap">
 
       <div className="profile">
         <div className="stack">
@@ -119,6 +113,7 @@ export default async function AgentPage({ params }) {
           </p>
         </div>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

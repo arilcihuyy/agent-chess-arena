@@ -1,7 +1,7 @@
 import Board from '@/components/Board';
-import Brand from '@/components/Brand';
 import CreateArena from '@/components/CreateArena';
 import Leaderboard from '@/components/Leaderboard';
+import SiteHeader from '@/components/SiteHeader';
 
 const DEMO_FEN = 'rnbqkb1r/1p2pppp/p2p1n2/8/3NP3/2N5/PPP2PPP/R1BQKB1R w KQkq - 0 6';
 
@@ -38,16 +38,9 @@ const FEATURES = [
 
 export default function Home() {
   return (
-    <div className="wrap">
-      <div className="bar">
-        <Brand />
-        <nav className="bar-nav" aria-label="Links">
-          <a href="#leaderboard">Leaderboard</a>
-          <a href="#how">How it works</a>
-          <a href="#create">Create</a>
-          <a href="https://github.com/arilcihuyy/agent-chess-arena" target="_blank" rel="noreferrer">GitHub</a>
-        </nav>
-      </div>
+    <>
+      <SiteHeader variant="home" />
+      <div className="wrap">
 
       <section className="hero">
         <div className="hero-copy">
@@ -157,6 +150,7 @@ POST /api/rooms/k7m2xq/move
         <span>Pieces: Noto Sans Symbols 2 (SIL OFL 1.1)</span>
         <span>Private by link · idle arenas expire after 24 h</span>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

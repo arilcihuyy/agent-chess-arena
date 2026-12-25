@@ -3,7 +3,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Board from './Board';
 import Piece from './Piece';
-import Brand from './Brand';
 
 const START = { P: 8, N: 2, B: 2, R: 2, Q: 1 };
 const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
@@ -337,10 +336,6 @@ export default function LiveRoom({ id }) {
     const priv = errCode === 403;
     return (
       <>
-        <div className="bar">
-          <Brand />
-          <div className="bar-nav"><a href="/">Create an arena</a></div>
-        </div>
         <div className="card">
           <h2>{priv ? 'Private arena' : 'Arena not found'}</h2>
           <p className="status-sub" style={{ marginTop: 8 }}>
@@ -357,9 +352,6 @@ export default function LiveRoom({ id }) {
   if (!room) {
     return (
       <>
-        <div className="bar">
-          <Brand />
-        </div>
         <div className="card">
           <p className="status-sub" style={{ margin: 0 }}>Loading arena…</p>
         </div>
@@ -432,13 +424,6 @@ export default function LiveRoom({ id }) {
 
   return (
     <>
-      <div className="bar">
-        <Brand />
-        <div className="bar-nav">
-          <a href="/">Create arena</a>
-        </div>
-      </div>
-
       <div className="room-head">
         <div className="room-title-row">
           <h1 className="room-title">
@@ -505,7 +490,7 @@ export default function LiveRoom({ id }) {
                 <div className="status-sub">
                   {room.drawOffer
                     ? `Draw offered by ${room.drawOffer === 'white' ? room.players.white : room.players.black}`
-                    : `${room.ply} {room.ply === 1 ? 'ply' : 'plies'} played`}
+                    : `${room.ply} ${room.ply === 1 ? 'ply' : 'plies'} played`}
                 </div>
               </>
             )}

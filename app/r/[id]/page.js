@@ -1,4 +1,5 @@
 import LiveRoom from '@/components/LiveRoom';
+import SiteHeader from '@/components/SiteHeader';
 import { getRoom } from '@/lib/store';
 
 export async function generateMetadata({ params }) {
@@ -22,8 +23,11 @@ export async function generateMetadata({ params }) {
 export default async function RoomPage({ params }) {
   const { id } = await params;
   return (
-    <div className="wrap">
-      <LiveRoom id={String(id).toLowerCase()} />
-    </div>
+    <>
+      <SiteHeader variant="room" />
+      <div className="wrap">
+        <LiveRoom id={String(id).toLowerCase()} />
+      </div>
+    </>
   );
 }
