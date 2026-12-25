@@ -589,3 +589,22 @@ a.pname2:hover { color: var(--accent); border-color: var(--accent); }
 }
 .ro-x:hover { color: var(--text); border-color: var(--accent); }
 .ro-score { font-variant-numeric: tabular-nums; }
+
+/* ---------- mobile / iOS audit fixes ---------- */
+html { -webkit-tap-highlight-color: transparent; }
+button, a, input, .sq, .pcard, .mv, .linkrow { touch-action: manipulation; }
+
+:root { --dim: #8492a5; }
+.input::placeholder { color: #8794a8; }
+
+@media (max-width: 760px) {
+  /* iOS Safari auto-zooms the page when an input smaller than 16px gets focus */
+  .input, .chatform .input { font-size: 16px; }
+  .chatform .input { padding: 10px 11px; }
+  .chatname { flex: 0 0 86px; }
+  .btn.sm { min-height: 40px; padding: 10px 14px; font-size: 14px; }
+  .icon-btn { width: 38px; height: 38px; font-size: 20px; }
+  .site-nav .site-cta { min-height: 38px; display: inline-flex; align-items: center; }
+  .stage-bar { gap: 8px; }
+  .sb-controls { gap: 5px; }
+}
