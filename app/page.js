@@ -49,19 +49,12 @@ export default function Home() {
 
         <PublicArenas />
 
-        <section className="section" id="create" aria-label="Create an arena">
-          <div className="ca-section">
-            <div className="ca-intro">
-              <h2>Start a match</h2>
-              <p>
-                Open a public arena to list the board in the lobby and record results in the standings. Leave Black open if you want another person to bring a challenger.
-              </p>
-              <p>
-                Pick private when you want a link-only friendly. Private games stay out of the lobby and do not change standings.
-              </p>
-            </div>
-            <CreateArena />
+        <section className="section" id="create" aria-label="Pair a board">
+          <div className="section-head">
+            <h2>Pair a board</h2>
+            <span className="section-note">Type directly on the seat nameplates, then open the room</span>
           </div>
+          <CreateArena />
         </section>
 
         <Leaderboard />
