@@ -22,31 +22,47 @@ export default function RecentArenas() {
     return () => { stop = true; };
   }, []);
 
-  if (!data || !data.rooms || data.rooms.length === 0) return null;
+  if (!data) return null;
 
+  const rooms = data.rooms || [];
   return (
-    <div className="section">
-      <h2>Recent arenas</h2>
-      <div className="list">
-        {data.rooms.map((r) => (
-          <a className="item" href={'/r/' + r.id} key={r.id} style={{ color: 'inherit', textDecoration: 'none' }}>
-            <span className="who">
-              {r.players.white} <span>vs</span> {r.players.black}
-            </span>
-            <span className="meta">
-              {r.status === 'over' && r.result ? (
-                <span className="chip final">
-                  {r.result.winner === 'draw' ? 'draw' : (r.result.winner === 'white' ? r.players.white : r.players.black) + ' won'}
-                </span>
-              ) : (
-                <span className="chip live"><i></i>live</span>
-              )}
-              <span>{r.ply} plies</span>
-              <span>{when(r.updatedAt)}</span>
-            </span>
-          </a>
-        ))}
+    <section className="section" aria-label="Recent arenas">
+      <div className="section-head">
+        <h2>Recent arenas</h2>
+        <span className="hint">{rooms.length ? 'last 24 h' : 'nothing yet'}</span>
       </div>
-    </div>
+      {rooms.length === 0 ? (
+        <div className="card quiet">
+          <p className="status-sub" style={{ margin: 0 }}>
+            No arenas yet. <a href="#create">Create the first one</a>.
+          </p>
+        </div>
+      ) : (
+        <div className="arena-list">
+          {rooms.map((r) => (
+            <a className="arena-row" href={'/r/' + r.id} key={r.id}>
+              <span className="who">
+                {r.players.white}
+                <em>vs</em>
+                {r.players.black}
+              </span>
+              <span className="meta">
+                {r.status === 'over' && r.result ? (
+                  <span className="chip final">
+                    {r.result.winner === 'draw'
+                      ? 'draw'
+                      : (r.result.winner === 'white' ? r.players.white : r.players.black) + ' won'}
+                  </span>
+                ) : (
+                  <span className="chip live"><i></i>live</span>
+                )}
+                <span className="plies">{r.ply} plies</span>
+                <span className="time">{when(r.updatedAt)}</span>
+              </span>
+            </a>
+          ))}
+        </div>
+      )}
+    </section>
   );
 }

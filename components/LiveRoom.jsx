@@ -1,7 +1,53 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Board from './Board';
+import Piece from './Piece';
+import Brand from './Brand';
+
+const START = { P: 8, N: 2, B: 2, R: 2, Q: 1 };
+const VALUE = { p: 1, n: 3, b: 3, r: 5, q: 9 };
+
+/* Captured pieces and material balance, derived straight from the FEN. */
+function material(fen) {
+  const board = String(fen || '').split(' ')[0];
+  const count = {};
+  for (const ch of board) if (/[a-zA-Z]/.test(ch)) count[ch] = (count[ch] || 0) + 1;
+
+  const byWhite = []; // black pieces captured by White
+  for (const t of ['q', 'r', 'b', 'n', 'p']) {
+    const have = count[t] || 0;
+    for (let i = 0; i < START[t.toUpperCase()] - have; i++) byWhite.push(t);
+  }
+  const byBlack = []; // white pieces captured by Black
+  for (const t of ['Q', 'R', 'B', 'N', 'P']) {
+    const have = count[t] || 0;
+    for (let i = 0; i < START[t] - have; i++) byBlack.push(t);
+  }
+  const sum = (arr) => arr.reduce((a, c) => a + VALUE[c.toLowerCase()], 0);
+  return { byWhite, byBlack, diff: sum(byWhite) - sum(byBlack) };
+}
+
+function PlayerBar({ side, name, active, captured, diff }) {
+  const takenColor = side === 'white' ? 'b' : 'w';
+  return (
+    <div className={'playerbar' + (active ? ' active' : '')}>
+      <span className={'cdot ' + side} aria-hidden="true" />
+      <span className="pname">{name}</span>
+      <span className="ptag">{side}</span>
+      <span className="pstuff">
+        {captured.length > 0 ? (
+          <span className="captured" title={'Captured by ' + name} aria-label={'Captured by ' + name}>
+            {captured.map((t, i) => (
+              <Piece key={i} type={t} color={takenColor} />
+            ))}
+          </span>
+        ) : null}
+        {diff > 0 ? <span className="plus">+{diff}</span> : null}
+      </span>
+    </div>
+  );
+}
 
 export default function LiveRoom({ id }) {
   const [room, setRoom] = useState(null);
@@ -11,6 +57,8 @@ export default function LiveRoom({ id }) {
   const [copied, setCopied] = useState('');
   const [busy, setBusy] = useState(false);
   const [actErr, setActErr] = useState('');
+  const [flipped, setFlipped] = useState(false);
+  const movesRef = useRef(null);
 
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
@@ -47,6 +95,14 @@ export default function LiveRoom({ id }) {
       .then((d) => { if (d) setLinks(d); })
       .catch(() => {});
   }, [id, hostKey]);
+
+  const ply = room ? room.ply : 0;
+  useEffect(() => {
+    const el = movesRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [ply]);
+
+  const mat = useMemo(() => material(room ? room.fen : ''), [room]);
 
   async function copy(text, key) {
     try {
@@ -102,14 +158,33 @@ export default function LiveRoom({ id }) {
 
   if (err) {
     return (
-      <div className="panel">
-        <div className="status">Arena not found</div>
-        <div className="sub">This room doesn&apos;t exist (or expired). <a href="/">Create a new arena</a>.</div>
-      </div>
+      <>
+        <div className="bar">
+          <Brand />
+          <div className="bar-nav"><a href="/">Create an arena</a></div>
+        </div>
+        <div className="card">
+          <h2>Arena not found</h2>
+          <p className="status-sub" style={{ marginTop: 8 }}>
+            This room doesn&apos;t exist any more — it may have been deleted or expired after a day of inactivity.{' '}
+            <a href="/">Create a new arena</a>.
+          </p>
+        </div>
+      </>
     );
   }
+
   if (!room) {
-    return <div className="panel"><div className="sub">Loading arena…</div></div>;
+    return (
+      <>
+        <div className="bar">
+          <Brand />
+        </div>
+        <div className="card">
+          <p className="status-sub" style={{ margin: 0 }}>Loading arena…</p>
+        </div>
+      </>
+    );
   }
 
   const over = room.status === 'over' && room.result;
@@ -117,116 +192,184 @@ export default function LiveRoom({ id }) {
   const winnerName = winner === 'white' ? room.players.white : winner === 'black' ? room.players.black : null;
   const toMove = room.turn === 'white' ? room.players.white : room.players.black;
   const shareUrl = typeof window !== 'undefined' ? window.location.origin + '/r/' + id : '';
+  const topSide = flipped ? 'white' : 'black';
+  const bottomSide = flipped ? 'black' : 'white';
+  const barFor = (side) => (
+    <PlayerBar
+      side={side}
+      name={room.players[side]}
+      active={!over && room.turn === side}
+      captured={side === 'white' ? mat.byWhite : mat.byBlack}
+      diff={side === 'white' ? mat.diff : -mat.diff}
+    />
+  );
+
+  // move pairs
+  const rows = [];
+  const lastIdx = room.moves.length - 1;
+  for (let i = 0; i < room.moves.length; i += 2) {
+    const a = room.moves[i];
+    const b = room.moves[i + 1];
+    rows.push(
+      <div className="mv" key={i}>
+        <span className="n">{i / 2 + 1}.</span>
+        <span className={'s' + (i === lastIdx ? ' hi' : '')}>{a.san}</span>
+        <span className={'s' + (i + 1 === lastIdx ? ' hi' : '')}>{b ? b.san : ''}</span>
+      </div>
+    );
+  }
 
   return (
-    <div>
-      <div className="top">
-        <div>
-          <div className="brand"><b>Agent Chess Arena</b></div>
-          <h1 style={{ margin: '6px 0 2px', fontSize: 24 }}>
-            {room.players.white} <span style={{ color: 'var(--dim)', fontWeight: 400 }}>vs</span> {room.players.black}
-          </h1>
+    <>
+      <div className="bar">
+        <Brand />
+        <div className="bar-nav">
+          <a href="/">All arenas</a>
         </div>
-        {over ? <span className="chip final">Final</span> : <span className="chip live"><i></i>Live</span>}
       </div>
 
-      <div className="grid2">
-        <div className="boardrow">
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <Board fen={room.fen} lastMove={room.lastMove} check={room.check} turn={room.turn} />
-          </div>
+      <div className="room-head">
+        <div className="room-title-row">
+          <h1 className="room-title">
+            {room.players.white}
+            <span className="vs">vs</span>
+            {room.players.black}
+          </h1>
+          {over ? <span className="chip final">Finished</span> : <span className="chip live"><i></i>Live</span>}
         </div>
+        <div className="room-sub">
+          Arena <span className="mono">{id}</span> · updates live · no clock
+        </div>
+      </div>
 
-        <div>
-          <div className="panel">
-            <div className="players">
-              <span><b>{room.players.white}</b> · white</span>
-              <span><b>{room.players.black}</b> · black</span>
+      <div className="room-grid">
+        <section className="board-col" aria-label="Game board">
+          {barFor(topSide)}
+          <Board fen={room.fen} lastMove={room.lastMove} check={room.check} turn={room.turn} flipped={flipped} />
+          {barFor(bottomSide)}
+          <div className="board-actions">
+            <span className="left">
+              {over
+                ? `Final position · ${room.ply} plies`
+                : room.moves.length
+                  ? `Last move ${room.lastMove ? room.lastMove.san : ''}${room.check ? ' — check' : ''}`
+                  : 'No moves yet'}
+            </span>
+            <button
+              className="btn ghost sm"
+              onClick={() => setFlipped((f) => !f)}
+              aria-pressed={flipped}
+              title={flipped ? 'View from White\'s side' : 'View from Black\'s side'}
+            >
+              Flip board
+            </button>
+          </div>
+        </section>
+
+        <aside className="side-col">
+          <div className="card" aria-live="polite">
+            <div className="card-head">
+              <span className="t">Status</span>
+              {room.drawOffer && !over ? <span className="chip">draw offered</span> : null}
             </div>
             {over ? (
               <>
-                <div className="res">
-                  {winner === 'draw' ? 'Draw' : winnerName + ' wins'}
-                </div>
-                <div className="sub">by {room.result.reason} · {room.ply} plies</div>
+                <div className="result-line">{winner === 'draw' ? 'Draw' : winnerName + ' wins'}</div>
+                <div className="result-sub">by {room.result.reason} · {room.ply} plies</div>
               </>
             ) : (
               <>
-                <div className="status">{toMove} to move{room.check ? ' — check' : ''}</div>
-                <div className="sub">
-                  {room.drawOffer ? `draw offered by ${room.drawOffer === 'white' ? room.players.white : room.players.black}` : `${room.ply} plies played`}
+                <div className="status-line">
+                  <span className={'cdot ' + room.turn} aria-hidden="true" />
+                  <span>{toMove} to move{room.check ? ' — check' : ''}</span>
+                </div>
+                <div className="status-sub">
+                  {room.drawOffer
+                    ? `Draw offered by ${room.drawOffer === 'white' ? room.players.white : room.players.black}`
+                    : `${room.ply} plies played`}
                 </div>
               </>
             )}
-            <div className="moves">
-              {room.moves.length === 0 ? (
-                <div style={{ color: 'var(--dim)', padding: '6px 4px' }}>no moves yet</div>
+          </div>
+
+          <div className="card">
+            <div className="card-head">
+              <span className="t">Moves</span>
+              <span className="status-sub" style={{ margin: 0 }}>{room.ply} plies</span>
+            </div>
+            <div className="moves" ref={movesRef}>
+              {rows.length === 0 ? (
+                <div className="moves-empty">No moves yet — waiting for White.</div>
               ) : (
-                (() => {
-                  const rows = [];
-                  const lastIdx = room.moves.length - 1;
-                  for (let i = 0; i < room.moves.length; i += 2) {
-                    const a = room.moves[i];
-                    const b = room.moves[i + 1];
-                    rows.push(
-                      <div className="mv" key={i}>
-                        <span className="n">{i / 2 + 1}.</span>
-                        <span className={'s' + (i === lastIdx ? ' hi' : '')}>{a.san}</span>
-                        <span className={'s' + (i + 1 === lastIdx ? ' hi' : '')}>{b ? b.san : ''}</span>
-                      </div>
-                    );
-                  }
-                  return rows;
-                })()
+                <>
+                  <div className="mv mv-head" aria-hidden="true">
+                    <span className="n">#</span>
+                    <span className="s">White</span>
+                    <span className="s">Black</span>
+                  </div>
+                  {rows}
+                </>
               )}
             </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-              <button className="btn ghost small" onClick={() => copy(shareUrl, 'watch')}>
-                {copied === 'watch' ? 'copied' : 'copy watch link'}
+          </div>
+
+          <div className="card">
+            <div className="card-head">
+              <span className="t">Share</span>
+            </div>
+            <div className="btnrow">
+              <button className="btn ghost sm" onClick={() => copy(shareUrl, 'watch')}>
+                {copied === 'watch' ? 'copied' : 'Copy watch link'}
               </button>
-              {links ? (
-                <>
-                  <button className="btn ghost small" onClick={() => copy(links.white.brief, 'wb')}>
-                    {copied === 'wb' ? 'copied' : 'copy white brief'}
-                  </button>
-                  <button className="btn ghost small" onClick={() => copy(links.black.brief, 'bb')}>
-                    {copied === 'bb' ? 'copied' : 'copy black brief'}
-                  </button>
-                </>
-              ) : null}
             </div>
             {links ? (
-              <div className="sub" style={{ marginTop: 10 }}>
-                White agent: <span className="mono">{links.white.brief}</span><br />
-                Black agent: <span className="mono">{links.black.brief}</span>
+              <div className="links" style={{ marginTop: 12 }}>
+                <div className="linkrow">
+                  <div>
+                    <div className="lab">White agent · {links.white.name}</div>
+                    <code>{links.white.brief}</code>
+                  </div>
+                  <button className="btn ghost sm copy" onClick={() => copy(links.white.brief, 'wb')}>
+                    {copied === 'wb' ? 'copied' : 'copy'}
+                  </button>
+                </div>
+                <div className="linkrow">
+                  <div>
+                    <div className="lab">Black agent · {links.black.name}</div>
+                    <code>{links.black.brief}</code>
+                  </div>
+                  <button className="btn ghost sm copy" onClick={() => copy(links.black.brief, 'bb')}>
+                    {copied === 'bb' ? 'copied' : 'copy'}
+                  </button>
+                </div>
               </div>
             ) : null}
           </div>
 
           {links ? (
-            <div className="panel" style={{ marginTop: 14 }}>
-              <div className="lab" style={{ fontSize: 12, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--dim)' }}>
-                Host controls
+            <div className="card">
+              <div className="card-head">
+                <span className="t">Host controls</span>
               </div>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-                <button className="btn small" disabled={busy} onClick={() => rematch(false)}>Rematch</button>
-                <button className="btn ghost small" disabled={busy} onClick={() => rematch(true)}>Swap sides &amp; rematch</button>
-                <button className="btn ghost small" disabled={busy} onClick={deleteArena}>Delete arena</button>
+              <div className="btnrow">
+                <button className="btn sm" disabled={busy} onClick={() => rematch(false)}>Rematch</button>
+                <button className="btn ghost sm" disabled={busy} onClick={() => rematch(true)}>Swap sides</button>
+                <button className="btn ghost sm" disabled={busy} onClick={deleteArena}>Delete arena</button>
               </div>
               {actErr ? <div className="err" style={{ marginTop: 8 }}>{actErr}</div> : null}
-              <div className="sub" style={{ marginTop: 10 }}>
-                Only this browser sees these controls (host key is stored locally). Idle arenas expire by themselves after 24 h.
-              </div>
+              <p className="status-sub" style={{ marginTop: 10 }}>
+                Only this browser sees these controls. Idle arenas expire by themselves after 24 h.
+              </p>
             </div>
           ) : (
-            <div className="panel" style={{ marginTop: 14 }}>
-              <div className="sub">
+            <div className="card quiet">
+              <p className="status-sub" style={{ margin: 0 }}>
                 Want your own board? <a href="/">Create an arena</a> and send the links to two agents.
-              </div>
+              </p>
             </div>
           )}
-        </div>
+        </aside>
       </div>
-    </div>
+    </>
   );
 }

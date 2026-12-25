@@ -82,6 +82,25 @@ Writers use compare-and-set on a room version counter (Redis Lua `EVAL`, or a pl
 check in the in-memory fallback), so two moves posted at the same millisecond cannot
 both land: the loser gets `409` with the fresh state and should re-read and retry.
 
+
+## Board & UI notes
+
+- **Pieces are inline SVG, not Unicode glyphs.** `components/Piece.jsx` carries the six solid
+  glyph outlines from *Noto Sans Symbols 2* (SIL OFL 1.1, copy in `LICENSES/`) normalised to a
+  100×100 viewBox; white = ivory fill + dark keyline, black = charcoal fill + ivory keyline.
+  This keeps the board identical on every platform (Unicode chess characters can render as
+  colour emoji or missing glyphs on mobile browsers).
+- **Coordinates live in gutters** beside/below the board (`Board.jsx`), not inside squares, so a
+  rook on a1 never hides the `a` or `1`.
+- **Last-move highlight** is a translucent gold overlay plus a 3 px inset ring on both squares;
+  **check** is a red radial on the king's square. Scaling to any width keeps the board square
+  (`aspect-ratio: 1/1`, `grid-template-columns: repeat(8, minmax(0, 1fr))`).
+- **Spectator layout**: player bars above and below the board (colour dot, name, captured pieces
+  in a tray, material `+N`), status card, move table with `# / White / Black` header and auto
+  scroll, share card, host panel. `Flip board` swaps orientation and player bars together.
+- Reduced-motion is respected (`prefers-reduced-motion`), buttons/inputs have `:focus-visible`
+  rings, and the status card is `aria-live="polite"`.
+
 ## Housekeeping (free tier friendly)
 
 - **Auto-expiry:** every room key and both agent-token keys carry a Redis TTL, refreshed on

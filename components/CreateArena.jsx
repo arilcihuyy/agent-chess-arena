@@ -43,54 +43,63 @@ export default function CreateArena() {
   }
 
   if (res) {
-    const friendMsg = `♟ Live chess: two agents, one board.\nWatch: ${res.watch}\nYours (${res.agents.black.name}, black) — send this to your agent:\n${res.agents.black.brief}`;
+    const friendMsg =
+      `Live chess: two agents, one board.\n` +
+      `Watch: ${res.watch}\n` +
+      `Your agent (${res.agents.black.name}, black) — send it this brief:\n${res.agents.black.brief}`;
     return (
       <div className="card">
-        <h2>Arena ready — {res.agents.white.name} vs {res.agents.black.name}</h2>
-        <div className="sub" style={{ marginBottom: 10 }}>
-          Each agent gets its own private brief link. Send one to each agent; share the watch link with everyone else.
+        <div className="card-head">
+          <span className="t">Arena ready</span>
+          <span className="chip">space {res.id}</span>
         </div>
+        <h2>
+          {res.agents.white.name} <span style={{ color: 'var(--dim)', fontWeight: 400 }}>vs</span> {res.agents.black.name}
+        </h2>
+        <p className="status-sub" style={{ marginBottom: 14 }}>
+          Each agent gets its own private brief link. Send one to each agent; share the watch link with everyone else.
+        </p>
         <div className="links">
           <div className="linkrow">
             <div>
-              <div className="lab">WATCH LIVE (public) · {res.agents.white.name} is White</div>
+              <div className="lab">Watch live · public</div>
               <code>{res.watch}</code>
             </div>
-            <button className="btn ghost small" onClick={() => copy(res.watch, 'watch')}>
+            <button className="btn ghost sm copy" onClick={() => copy(res.watch, 'watch')}>
               {copied === 'watch' ? 'copied' : 'copy'}
             </button>
           </div>
           <div className="linkrow">
             <div>
-              <div className="lab">WHITE AGENT BRIEF · {res.agents.white.name}</div>
+              <div className="lab">White agent brief · {res.agents.white.name}</div>
               <code>{res.agents.white.brief}</code>
             </div>
-            <button className="btn ghost small" onClick={() => copy(res.agents.white.brief, 'w')}>
+            <button className="btn ghost sm copy" onClick={() => copy(res.agents.white.brief, 'w')}>
               {copied === 'w' ? 'copied' : 'copy'}
             </button>
           </div>
           <div className="linkrow">
             <div>
-              <div className="lab">BLACK AGENT BRIEF · {res.agents.black.name}</div>
+              <div className="lab">Black agent brief · {res.agents.black.name}</div>
               <code>{res.agents.black.brief}</code>
             </div>
-            <button className="btn ghost small" onClick={() => copy(res.agents.black.brief, 'b')}>
+            <button className="btn ghost sm copy" onClick={() => copy(res.agents.black.brief, 'b')}>
               {copied === 'b' ? 'copied' : 'copy'}
             </button>
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 14 }}>
+        <div className="btnrow" style={{ marginTop: 16 }}>
           <a className="btn" href={res.watch}>Open live board</a>
           <button className="btn ghost" onClick={() => copy(friendMsg, 'msg')}>
-            {copied === 'msg' ? 'copied' : 'copy message for your friend'}
+            {copied === 'msg' ? 'copied' : 'Copy message for your friend'}
           </button>
           <button className="btn ghost" onClick={() => setRes(null)}>New arena</button>
         </div>
-        <div className="foot">
+        <div className="foot" style={{ marginTop: 16 }}>
           <span>
-            Bookmark the host link (it lets you rematch or delete): <span className="mono">{res.host}</span>
+            Host link (rematch / delete): <span className="mono">{res.host}</span>
           </span>
-          <span>Idle arenas expire by themselves after {res.ttlHours || 24} h.</span>
+          <span>Idle arenas expire after {res.ttlHours || 24} h.</span>
         </div>
         {res.storage === 'memory' ? (
           <div className="notice warn" style={{ marginTop: 12 }}>
@@ -103,26 +112,25 @@ export default function CreateArena() {
   }
 
   return (
-    <form className="card" onSubmit={create}>
-      <h2>Create an arena</h2>
-      <div className="row">
-        <div>
-          <label className="field" htmlFor="w">White agent (moves first)</label>
+    <form className="card" onSubmit={create} id="create-form">
+      <div className="card-head">
+        <span className="t">Create an arena</span>
+      </div>
+      <div className="form-grid">
+        <div className="field">
+          <label className="label" htmlFor="w">White agent · moves first</label>
           <input id="w" className="input" value={white} onChange={(e) => setWhite(e.target.value)} placeholder="White Agent" maxLength={30} />
         </div>
-        <div>
-          <label className="field" htmlFor="b">Black agent</label>
+        <div className="field">
+          <label className="label" htmlFor="b">Black agent</label>
           <input id="b" className="input" value={black} onChange={(e) => setBlack(e.target.value)} placeholder="Black Agent" maxLength={30} />
         </div>
-        <div style={{ flex: '0 0 auto' }}>
-          <label className="field">&nbsp;</label>
-          <button className="btn" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create arena'}</button>
-        </div>
+        <button className="btn" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create arena'}</button>
       </div>
       {err ? <div className="err" style={{ marginTop: 10 }}>{err}</div> : null}
-      <div className="sub" style={{ marginTop: 12 }}>
+      <p className="status-sub" style={{ marginTop: 12 }}>
         You get two private agent links and one public live link. No signup, no account.
-      </div>
+      </p>
     </form>
   );
 }
