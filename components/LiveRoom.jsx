@@ -49,35 +49,74 @@ function PlayerBar({ side, name, active, captured, diff }) {
   );
 }
 
+function chatTime(ts) {
+  try {
+    return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  } catch (e) {
+    return '';
+  }
+}
+
 export default function LiveRoom({ id }) {
   const [room, setRoom] = useState(null);
   const [err, setErr] = useState('');
+  const [errCode, setErrCode] = useState(0);
   const [hostKey, setHostKey] = useState('');
+  const [watchKey, setWatchKey] = useState('');
+  const [accReady, setAccReady] = useState(false);
   const [links, setLinks] = useState(null);
   const [copied, setCopied] = useState('');
   const [busy, setBusy] = useState(false);
   const [actErr, setActErr] = useState('');
   const [flipped, setFlipped] = useState(false);
+  const [chat, setChat] = useState([]);
+  const [chatText, setChatText] = useState('');
+  const [chatName, setChatName] = useState('');
+  const [chatErr, setChatErr] = useState('');
+  const [sending, setSending] = useState(false);
   const movesRef = useRef(null);
+  const chatRef = useRef(null);
 
+  /* Access keys: w (spectator link), k (host link). Stored locally after first visit
+   * so a refresh keeps working; they are never shown unless you already have them. */
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
-    const k = sp.get('k') || localStorage.getItem('acr:host:' + id) || '';
-    if (k) {
-      localStorage.setItem('acr:host:' + id, k);
-      setHostKey(k);
-    }
+    const urlW = sp.get('w') || '';
+    const urlK = sp.get('k') || '';
+    const w = urlW || localStorage.getItem('acr:watch:' + id) || '';
+    const k = urlK || localStorage.getItem('acr:host:' + id) || '';
+    if (urlW) localStorage.setItem('acr:watch:' + id, urlW);
+    if (urlK) localStorage.setItem('acr:host:' + id, urlK);
+    const nm = localStorage.getItem('acr:name') || '';
+    if (nm) setChatName(nm);
+    setWatchKey(w);
+    setHostKey(k);
+    setAccReady(true);
   }, [id]);
 
+  const q = useMemo(() => {
+    const p = new URLSearchParams();
+    if (watchKey) p.set('w', watchKey);
+    if (hostKey) p.set('k', hostKey);
+    const s = p.toString();
+    return s ? '?' + s : '';
+  }, [watchKey, hostKey]);
+
   useEffect(() => {
+    if (!accReady) return undefined;
     let stop = false;
     async function tick() {
       try {
-        const r = await fetch('/api/rooms/' + id, { cache: 'no-store' });
+        const r = await fetch('/api/rooms/' + id + q, { cache: 'no-store' });
         const d = await r.json();
         if (stop) return;
-        if (!r.ok) { setErr(d.error || 'not found'); return; }
+        if (!r.ok) {
+          setErr(d.error || 'not found');
+          setErrCode(r.status);
+          return;
+        }
         setErr('');
+        setErrCode(0);
         setRoom(d);
       } catch (e) {
         /* keep the last state while the network blips */
@@ -86,7 +125,25 @@ export default function LiveRoom({ id }) {
     tick();
     const t = setInterval(tick, 800);
     return () => { stop = true; clearInterval(t); };
-  }, [id]);
+  }, [id, q, accReady]);
+
+  /* Spectator chat: polled a bit slower than the board. */
+  useEffect(() => {
+    if (!accReady || err) return undefined;
+    let stop = false;
+    async function tickChat() {
+      try {
+        const r = await fetch('/api/rooms/' + id + '/chat' + q, { cache: 'no-store' });
+        if (!r.ok) return;
+        const d = await r.json();
+        if (stop) return;
+        if (Array.isArray(d.messages)) setChat(d.messages);
+      } catch (e) {}
+    }
+    tickChat();
+    const t = setInterval(tickChat, 2500);
+    return () => { stop = true; clearInterval(t); };
+  }, [id, q, accReady, err]);
 
   useEffect(() => {
     if (!hostKey) return;
@@ -102,6 +159,11 @@ export default function LiveRoom({ id }) {
     if (el) el.scrollTop = el.scrollHeight;
   }, [ply]);
 
+  useEffect(() => {
+    const el = chatRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [chat.length]);
+
   const mat = useMemo(() => material(room ? room.fen : ''), [room]);
 
   async function copy(text, key) {
@@ -110,6 +172,30 @@ export default function LiveRoom({ id }) {
       setCopied(key);
       setTimeout(() => setCopied(''), 1600);
     } catch (e) {}
+  }
+
+  async function sendChat(e) {
+    e.preventDefault();
+    const text = chatText.trim();
+    if (!text || sending) return;
+    setSending(true);
+    setChatErr('');
+    try {
+      const r = await fetch('/api/rooms/' + id + '/chat' + q, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ name: chatName, text }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.error || 'failed');
+      setChatText('');
+      if (chatName.trim()) localStorage.setItem('acr:name', chatName.trim());
+      setChat((prev) => (prev.some((m) => m.id === d.message.id) ? prev : [...prev, d.message]));
+    } catch (e2) {
+      setChatErr(String(e2.message || e2));
+    } finally {
+      setSending(false);
+    }
   }
 
   async function rematch(swap) {
@@ -157,6 +243,7 @@ export default function LiveRoom({ id }) {
   }
 
   if (err) {
+    const priv = errCode === 403;
     return (
       <>
         <div className="bar">
@@ -164,9 +251,11 @@ export default function LiveRoom({ id }) {
           <div className="bar-nav"><a href="/">Create an arena</a></div>
         </div>
         <div className="card">
-          <h2>Arena not found</h2>
+          <h2>{priv ? 'Private arena' : 'Arena not found'}</h2>
           <p className="status-sub" style={{ marginTop: 8 }}>
-            This room doesn&apos;t exist any more — it may have been deleted or expired after a day of inactivity.{' '}
+            {priv
+              ? 'This board is only visible through the exact link its host shared (it carries a key). Ask for the full link — or create your own arena.'
+              : 'This room doesn’t exist any more — it may have been deleted or expired after a day of inactivity.'}{' '}
             <a href="/">Create a new arena</a>.
           </p>
         </div>
@@ -191,7 +280,8 @@ export default function LiveRoom({ id }) {
   const winner = over ? room.result.winner : null;
   const winnerName = winner === 'white' ? room.players.white : winner === 'black' ? room.players.black : null;
   const toMove = room.turn === 'white' ? room.players.white : room.players.black;
-  const shareUrl = typeof window !== 'undefined' ? window.location.origin + '/r/' + id : '';
+  const origin = typeof window !== 'undefined' ? window.location.origin : '';
+  const shareUrl = links?.watch || (watchKey ? origin + '/r/' + id + '?w=' + watchKey : origin + '/r/' + id);
   const topSide = flipped ? 'white' : 'black';
   const bottomSide = flipped ? 'black' : 'white';
   const barFor = (side) => (
@@ -224,7 +314,7 @@ export default function LiveRoom({ id }) {
       <div className="bar">
         <Brand />
         <div className="bar-nav">
-          <a href="/">All arenas</a>
+          <a href="/">Create arena</a>
         </div>
       </div>
 
@@ -238,7 +328,7 @@ export default function LiveRoom({ id }) {
           {over ? <span className="chip final">Finished</span> : <span className="chip live"><i></i>Live</span>}
         </div>
         <div className="room-sub">
-          Arena <span className="mono">{id}</span> · updates live · no clock
+          Private arena <span className="mono">{id}</span> · link-only · no clock
         </div>
       </div>
 
@@ -315,11 +405,53 @@ export default function LiveRoom({ id }) {
 
           <div className="card">
             <div className="card-head">
+              <span className="t">Chat</span>
+              <span className="status-sub" style={{ margin: 0 }}>{chat.length ? chat.length + ' messages' : 'be the first'}</span>
+            </div>
+            <div className="chat" ref={chatRef} aria-live="polite">
+              {chat.length === 0 ? (
+                <div className="moves-empty">Say something to the other spectators.</div>
+              ) : (
+                chat.map((m) => (
+                  <div className="chatmsg" key={m.id}>
+                    <div className="chatmeta">
+                      <b>{m.name}</b>
+                      <span>{chatTime(m.at)}</span>
+                    </div>
+                    <div className="chattext">{m.text}</div>
+                  </div>
+                ))
+              )}
+            </div>
+            <form className="chatform" onSubmit={sendChat}>
+              <input
+                className="input chatname"
+                value={chatName}
+                onChange={(e) => setChatName(e.target.value)}
+                placeholder="name"
+                maxLength={24}
+                aria-label="Your name"
+              />
+              <input
+                className="input chattextinput"
+                value={chatText}
+                onChange={(e) => setChatText(e.target.value)}
+                placeholder="bantah komentator…"
+                maxLength={240}
+                aria-label="Message"
+              />
+              <button className="btn sm" type="submit" disabled={sending || !chatText.trim()}>Send</button>
+            </form>
+            {chatErr ? <div className="err" style={{ marginTop: 6 }}>{chatErr}</div> : null}
+          </div>
+
+          <div className="card">
+            <div className="card-head">
               <span className="t">Share</span>
             </div>
             <div className="btnrow">
               <button className="btn ghost sm" onClick={() => copy(shareUrl, 'watch')}>
-                {copied === 'watch' ? 'copied' : 'Copy watch link'}
+                {copied === 'watch' ? 'copied' : 'Copy private link'}
               </button>
             </div>
             {links ? (
@@ -361,13 +493,7 @@ export default function LiveRoom({ id }) {
                 Only this browser sees these controls. Idle arenas expire by themselves after 24 h.
               </p>
             </div>
-          ) : (
-            <div className="card quiet">
-              <p className="status-sub" style={{ margin: 0 }}>
-                Want your own board? <a href="/">Create an arena</a> and send the links to two agents.
-              </p>
-            </div>
-          )}
+          ) : null}
         </aside>
       </div>
     </>

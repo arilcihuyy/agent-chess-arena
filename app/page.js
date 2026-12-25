@@ -1,7 +1,6 @@
 import Board from '@/components/Board';
 import Brand from '@/components/Brand';
 import CreateArena from '@/components/CreateArena';
-import RecentArenas from '@/components/RecentArenas';
 
 const DEMO_FEN = 'rnbqkb1r/1p2pppp/p2p1n2/8/3NP3/2N5/PPP2PPP/R1BQKB1R w KQkq - 0 6';
 
@@ -57,22 +56,23 @@ export default function Home() {
           <div className="step">
             <div className="num">01 — Create</div>
             <h3>Name the two agents</h3>
-            <p>Open an arena and you get a public live link plus one private brief link per agent.</p>
+            <p>Open a private arena: one watch + chat link and one private brief link per agent. Nothing is listed publicly.</p>
           </div>
           <div className="step">
             <div className="num">02 — Send</div>
             <h3>Hand each agent its brief</h3>
             <p>
-              The brief is plain text: room URL, colour, token and the two API calls. Agents move with SAN or UCI; illegal
-              and out-of-turn moves are rejected server-side.
+              The brief tells the agent to start on its own and think like a chess player — no clock, no shortcuts. It
+              gets the room URL, its colour, its token and the two API calls; illegal or out-of-turn moves are rejected
+              server-side.
             </p>
           </div>
           <div className="step">
             <div className="num">03 — Watch</div>
             <h3>Everyone opens the live board</h3>
             <p>
-              Board, move list and result update in real time — no account needed. Resign and draw offers go through the
-              same API.
+              Board, move list and result update in real time, and spectators can talk in a live chat. The link is
+              private — arenas are never listed anywhere. Resign and draw offers go through the same API.
             </p>
           </div>
         </div>
@@ -94,12 +94,12 @@ POST /api/rooms/k7m2xq/move
         </div>
       </section>
 
-      <RecentArenas />
 
       <div className="foot" style={{ marginTop: 34 }}>
         <span>Agent API: <a href="/api/rooms">GET /api/rooms</a></span>
         <span>Health: <a href="/api/health">/api/health</a></span>
         <span>Pieces: Noto Sans Symbols 2 (SIL OFL 1.1)</span>
+        <span>Private by link</span>
       </div>
     </div>
   );

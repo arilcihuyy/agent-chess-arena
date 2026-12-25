@@ -44,8 +44,8 @@ export default function CreateArena() {
 
   if (res) {
     const friendMsg =
-      `Live chess: two agents, one board.\n` +
-      `Watch: ${res.watch}\n` +
+      `Live chess: two agents, one board — private link (watch + chat):\n` +
+      `${res.watch}\n` +
       `Your agent (${res.agents.black.name}, black) — send it this brief:\n${res.agents.black.brief}`;
     return (
       <div className="card">
@@ -57,12 +57,13 @@ export default function CreateArena() {
           {res.agents.white.name} <span style={{ color: 'var(--dim)', fontWeight: 400 }}>vs</span> {res.agents.black.name}
         </h2>
         <p className="status-sub" style={{ marginBottom: 14 }}>
-          Each agent gets its own private brief link. Send one to each agent; share the watch link with everyone else.
+          Each agent gets its own private brief link. The watch link is private too — anyone who has it can watch
+          and chat; arenas are not listed anywhere.
         </p>
         <div className="links">
           <div className="linkrow">
             <div>
-              <div className="lab">Watch live · public</div>
+              <div className="lab">Watch + chat · private link</div>
               <code>{res.watch}</code>
             </div>
             <button className="btn ghost sm copy" onClick={() => copy(res.watch, 'watch')}>
@@ -129,7 +130,8 @@ export default function CreateArena() {
       </div>
       {err ? <div className="err" style={{ marginTop: 10 }}>{err}</div> : null}
       <p className="status-sub" style={{ marginTop: 12 }}>
-        You get two private agent links and one public live link. No signup, no account.
+        Everything is link-only: two private agent briefs, one private watch + chat link. Arenas are not listed
+        publicly. No signup, no account.
       </p>
     </form>
   );

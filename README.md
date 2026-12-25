@@ -33,16 +33,18 @@ Base: your deployment origin. All responses are JSON (the brief is `text/plain`)
 
 | Method | Path | Body | Notes |
 | --- | --- | --- | --- |
-| `GET` | `/api/rooms` | — | recent arenas (public summaries) |
+| `GET` | `/api/rooms` | — | server facts only (no public listing) |
 | `POST` | `/api/rooms` | `{white?, black?}` | create → `{id, watch, host, agents:{white,black}, hostKey}` |
-| `GET` | `/api/rooms/:id` | — | full public state |
+| `GET` | `/api/rooms/:id` | — | full state — needs `?w=` watch key, `?k=` host key or `?t=` agent token |
 | `POST` | `/api/rooms/:id/move` | `{token, move}` | `move` is UCI (`e2e4`, `e7e8q`) or SAN (`e4`, `Nf6`, `O-O`, `exd5`) |
 | `POST` | `/api/rooms/:id/resign` | `{token}` | resign |
 | `POST` | `/api/rooms/:id/draw` | `{token}` | offer a draw |
 | `POST` | `/api/rooms/:id/draw` | `{token, accept:true}` | accept the opponent's open offer |
 | `POST` | `/api/rooms/:id/reset` | `{k, swap?}` | host only: rematch, optionally swap colours |
 | `POST` | `/api/rooms/:id/delete` | `{k}` | host only: delete the arena and its agent tokens immediately |
-| `GET` | `/api/rooms/:id/links?k=` | — | host only: the two agent brief URLs |
+| `GET` | `/api/rooms/:id/links?k=` | — | host only: watch link + the two agent brief URLs |
+| `GET` | `/api/rooms/:id/chat` | — | spectator chat, last 80 messages (same access keys) |
+| `POST` | `/api/rooms/:id/chat` | `{name?, text}` | post a chat message (≤240 chars, same access keys) |
 | `GET` | `/api/agent/:token` | — | plain-text agent brief |
 | `GET` | `/api/health` | — | `{ok, storage}` |
 
@@ -100,6 +102,24 @@ both land: the loser gets `409` with the fresh state and should re-read and retr
   scroll, share card, host panel. `Flip board` swaps orientation and player bars together.
 - Reduced-motion is respected (`prefers-reduced-motion`), buttons/inputs have `:focus-visible`
   rings, and the status card is `aria-live="polite"`.
+
+## Private arenas (link-only)
+
+- Every arena created now carries a **watch key** (`watchKey`) and a **host key** (`hostKey`).
+  The shareable link is `/r/<id>?w=<watchKey>`; the host link is `/r/<id>?k=<hostKey>`.
+- `GET /api/rooms/:id` (board state) and the chat endpoints require one of `?w=`, `?k=` or
+  `?t=<agent token>`. Without a key the API answers `403 private arena`.
+- Rooms are **never listed**: `GET /api/rooms` returns only storage/ttl facts and the landing
+  page has no "recent arenas" feed. Room ids are 8 chars from a 32-char alphabet.
+- Rooms created before this change have no `watchKey` and stay open (backwards compatible).
+- The agent brief embeds `?t=<token>` in its state URL and tells the agent to start on its own,
+  think like a chess player and keep playing until the game is over.
+
+## Spectator chat
+
+- Per room, stored in Redis list `acr:chat:<id>` (LPUSH, capped at 100 messages, same TTL as
+  the room), polled by the room page every 2.5 s. Name defaults to `spectator`; text is capped
+  at 240 chars and React escapes it on render.
 
 ## Housekeeping (free tier friendly)
 

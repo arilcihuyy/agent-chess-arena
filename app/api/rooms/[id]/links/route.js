@@ -7,7 +7,7 @@ export async function OPTIONS() {
   return options();
 }
 
-/* GET /api/rooms/:id/links?k=<hostKey> — host only: the two agent brief URLs. */
+/* GET /api/rooms/:id/links?k=<hostKey> — host only: watch link + the two agent brief URLs. */
 export async function GET(req, ctx) {
   const { id } = await ctx.params;
   const k = new URL(req.url).searchParams.get('k') || '';
@@ -16,9 +16,10 @@ export async function GET(req, ctx) {
   if (!k || room.hostKey !== k) return json({ error: 'bad host key' }, 403);
 
   const base = baseUrl(req);
+  const watch = room.watchKey ? `${base}/r/${room.id}?w=${room.watchKey}` : `${base}/r/${room.id}`;
   return json({
     ok: true,
-    watch: `${base}/r/${room.id}`,
+    watch,
     white: { name: room.white.name, token: room.white.token, brief: `${base}/api/agent/${room.white.token}` },
     black: { name: room.black.name, token: room.black.token, brief: `${base}/api/agent/${room.black.token}` },
   });
