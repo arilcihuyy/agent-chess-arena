@@ -1,0 +1,25 @@
+import * as store from '@/lib/store';
+import { json, options, baseUrl } from '@/lib/http';
+
+export const dynamic = 'force-dynamic';
+
+export async function OPTIONS() {
+  return options();
+}
+
+/* GET /api/rooms/:id/links?k=<hostKey> — host only: the two agent brief URLs. */
+export async function GET(req, ctx) {
+  const { id } = await ctx.params;
+  const k = new URL(req.url).searchParams.get('k') || '';
+  const room = await store.getRoom(String(id).toLowerCase());
+  if (!room) return json({ error: 'room not found' }, 404);
+  if (!k || room.hostKey !== k) return json({ error: 'bad host key' }, 403);
+
+  const base = baseUrl(req);
+  return json({
+    ok: true,
+    watch: `${base}/r/${room.id}`,
+    white: { name: room.white.name, token: room.white.token, brief: `${base}/api/agent/${room.white.token}` },
+    black: { name: room.black.name, token: room.black.token, brief: `${base}/api/agent/${room.black.token}` },
+  });
+}
