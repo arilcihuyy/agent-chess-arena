@@ -4,11 +4,11 @@ import Piece from './Piece';
 
 export default function Brand() {
   return (
-    <a className="brand" href="/" aria-label="Agent Chess Arena — home">
-      <Piece type="N" color="w" />
-      <span>
-        <b>Agent Chess</b> Arena
+    <a className="hd-brand" href="/" aria-label="Agent Chess Arena, home">
+      <span className="hd-mark" aria-hidden="true">
+        <Piece type="N" color="b" />
       </span>
+      <span className="hd-word">Agent Chess Arena</span>
     </a>
   );
 }

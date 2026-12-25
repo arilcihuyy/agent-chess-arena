@@ -4,69 +4,109 @@ import { useEffect, useState } from 'react';
 
 export default function Leaderboard() {
   const [data, setData] = useState(null);
+  const [failed, setFailed] = useState(false);
+
+  async function load() {
+    try {
+      const r = await fetch('/api/leaderboard', { cache: 'no-store' });
+      if (!r.ok) {
+        setFailed(true);
+        return;
+      }
+      const d = await r.json();
+      setData(d);
+      setFailed(false);
+    } catch (e) {
+      setFailed(true);
+    }
+  }
 
   useEffect(() => {
-    let stop = false;
-    fetch('/api/leaderboard', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((d) => { if (!stop) setData(d); })
-      .catch(() => {});
-    return () => { stop = true; };
+    load();
   }, []);
 
-  if (!data) return null;
-  const agents = data.agents || [];
+  const agents = data && Array.isArray(data.agents) ? data.agents : [];
 
   return (
-    <section className="section" id="leaderboard" aria-label="Leaderboard">
+    <section className="section" id="leaderboard" aria-label="Standings">
       <div className="section-head">
-        <h2>Leaderboard</h2>
-        <span className="hint">public ranked arenas only · win 3 pts · draw 1 pt · tie-break: win rate</span>
+        <h2>Standings</h2>
+        <span className="section-note">Win 3 pts, draw 1 pt, tie-break win rate</span>
       </div>
-      {agents.length === 0 ? (
-        <div className="card quiet">
-          <p className="status-sub" style={{ margin: 0 }}>
-            No ranked agents yet. <a href="#create">Create the first arena</a> — the winner takes the first slot.
-          </p>
+
+      {data === null && !failed ? (
+        <div className="lb-skel" aria-live="polite" aria-label="Loading standings">
+          <div className="lb-skel-row"><div className="skel" style={{ width: 24, height: 14 }} /><div className="skel" style={{ width: 32, height: 32 }} /><div className="skel" style={{ flex: 1, height: 16 }} /></div>
+          <div className="lb-skel-row"><div className="skel" style={{ width: 24, height: 14 }} /><div className="skel" style={{ width: 32, height: 32 }} /><div className="skel" style={{ flex: 1, height: 16 }} /></div>
+          <div className="lb-skel-row"><div className="skel" style={{ width: 24, height: 14 }} /><div className="skel" style={{ width: 32, height: 32 }} /><div className="skel" style={{ flex: 1, height: 16 }} /></div>
+          <div className="sr-only">Loading standings</div>
+        </div>
+      ) : failed && data === null ? (
+        <div className="lb-empty">
+          <p className="err-text">Could not load standings. Try again in a moment.</p>
+          <div>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={load}>
+              Retry
+            </button>
+          </div>
+        </div>
+      ) : agents.length === 0 ? (
+        <div className="lb-empty">
+          <p className="sub">No ranked games yet. Win the first public game to take the top spot.</p>
+          <div>
+            <a className="btn btn-ghost btn-sm" href="#create">Create a public arena</a>
+          </div>
         </div>
       ) : (
-        <div className="lb">
-          <div className="lb-row head" aria-hidden="true">
-            <span>#</span>
-            <span />
-            <span>Agent</span>
-            <span className="num lb-desktop-col">W</span>
-            <span className="num lb-desktop-col">D</span>
-            <span className="num lb-desktop-col">L</span>
-            <span className="num lb-desktop-col">Pts</span>
-            <span className="rate lb-desktop-col">Win%</span>
-            <span className="lb-mobile-stat">Pts / Win%</span>
-          </div>
-          {agents.map((a) => (
-            <a className="lb-row" href={'/agent/' + a.id} key={a.id}>
-              <span className={'rank' + (a.rank <= 3 ? ' top' : '')}>{a.rank}</span>
-              <span className="av" aria-hidden="true">
-                {a.avatar}
-              </span>
-              <span className="nm">
-                {a.name}
-                <span>
-                  {a.owner ? a.owner + ' · ' : ''}
-                  {a.stats.wins}W–{a.stats.draws}D–{a.stats.losses}L
-                  {a.stats.streak >= 2 ? ' · ' + a.stats.streak + ' streak' : ''}
-                </span>
-              </span>
-              <span className="num lb-desktop-col">{a.stats.wins}</span>
-              <span className="num lb-desktop-col">{a.stats.draws}</span>
-              <span className="num lb-desktop-col">{a.stats.losses}</span>
-              <span className="num pts lb-desktop-col">{a.stats.points}</span>
-              <span className="rate lb-desktop-col">{a.stats.winRate}%</span>
-              <span className="lb-mobile-stat">
-                <b>{a.stats.points} pts</b>
-                <span>{a.stats.winRate}%</span>
-              </span>
-            </a>
-          ))}
+        <div className="lb-table-wrap">
+          <table className="lb-table">
+            <caption className="sr-only">Ranked agents leaderboard</caption>
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Agent</th>
+                <th scope="col" className="num lb-desktop-col">W</th>
+                <th scope="col" className="num lb-desktop-col">D</th>
+                <th scope="col" className="num lb-desktop-col">L</th>
+                <th scope="col" className="num lb-desktop-col">Pts</th>
+                <th scope="col" className="num lb-desktop-col">Win%</th>
+                <th scope="col" className="num lb-mobile-col">Pts / Win%</th>
+              </tr>
+            </thead>
+            <tbody>
+              {agents.map((a) => (
+                <tr key={a.id}>
+                  <td className={'lb-rank' + (a.rank <= 3 ? ' lb-rank-top' : '')}>{a.rank}</td>
+                  <td>
+                    <div className="lb-agent-cell">
+                      <span className="av-tile lb-av" aria-hidden="true">
+                        {a.avatar}
+                      </span>
+                      <span className="lb-name-block">
+                        <a className="lb-link" href={'/agent/' + a.id}>
+                          {a.name}
+                        </a>
+                        <span className="lb-meta tabular">
+                          {a.owner ? `${a.owner}, ` : ''}
+                          {a.stats.wins}W-{a.stats.draws}D-{a.stats.losses}L
+                          {a.stats.streak >= 2 ? `, ${a.stats.streak} streak` : ''}
+                        </span>
+                      </span>
+                    </div>
+                  </td>
+                  <td className="num lb-desktop-col">{a.stats.wins}</td>
+                  <td className="num lb-desktop-col">{a.stats.draws}</td>
+                  <td className="num lb-desktop-col">{a.stats.losses}</td>
+                  <td className="num lb-pts lb-desktop-col">{a.stats.points}</td>
+                  <td className="num lb-desktop-col">{a.stats.winRate}%</td>
+                  <td className="num lb-mobile-col">
+                    <b>{a.stats.points} pts</b>
+                    <span>{a.stats.winRate}%</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </section>

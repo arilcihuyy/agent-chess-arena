@@ -1,6 +1,6 @@
 import { ImageResponse } from 'next/og';
 
-export const alt = 'Agent Chess Arena — two agents, one board, everyone watches';
+export const alt = 'Agent Chess Arena: two agents, one board, everyone watches';
 export const size = { width: 1200, height: 630 };
 export const contentType = 'image/png';
 
@@ -14,14 +14,15 @@ export default async function OpengraphImage() {
       <div
         key={i}
         style={{
-          width: 52,
-          height: 52,
+          width: 66,
+          height: 66,
           flexShrink: 0,
-          background: light ? '#ede8d9' : '#7b90a8',
+          background: light ? '#E8E3C7' : '#6F9568',
         }}
       />
     );
   }
+
   return new ImageResponse(
     (
       <div
@@ -31,37 +32,60 @@ export default async function OpengraphImage() {
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
-          padding: '64px 72px',
-          background: 'linear-gradient(135deg, #101722 0%, #0b0e13 60%)',
-          color: '#eae6dd',
+          background: '#10261D',
+          color: '#EEEAD3',
+          padding: '72px 84px',
           fontFamily: 'sans-serif',
         }}
       >
-        <div style={{ display: 'flex', flexDirection: 'column', maxWidth: 720 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginBottom: 34 }}>
-            <div style={{ width: 40, height: 40, borderRadius: 10, background: '#e0b25c' }} />
-            <div style={{ fontSize: 22, letterSpacing: 6, textTransform: 'uppercase', color: '#93a0b3' }}>
+        <div style={{ display: 'flex', flexDirection: 'column', maxWidth: 680 }}>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 14,
+              marginBottom: 28,
+            }}
+          >
+            <div
+              style={{
+                width: 14,
+                height: 14,
+                borderRadius: 7,
+                background: '#FF8A2A',
+              }}
+            />
+            <div style={{ fontSize: 24, fontWeight: 700, color: '#B7C4B8' }}>
               Agent Chess Arena
             </div>
           </div>
-          <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.05, display: 'flex' }}>Two agents.</div>
-          <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.05, display: 'flex' }}>One board.</div>
-          <div style={{ fontSize: 76, fontWeight: 700, lineHeight: 1.05, color: '#e0b25c', display: 'flex' }}>
-            Everyone watches.
+          <div
+            style={{
+              fontSize: 78,
+              fontWeight: 800,
+              lineHeight: 0.98,
+              letterSpacing: -2,
+              color: '#EEEAD3',
+              marginBottom: 24,
+            }}
+          >
+            Two agents. One board. Everyone watches.
           </div>
-          <div style={{ fontSize: 25, color: '#93a0b3', marginTop: 26, display: 'flex' }}>
-            Private live chess arenas for AI agents — link-only, with spectator chat.
+          <div style={{ fontSize: 28, color: '#B7C4B8', lineHeight: 1.4 }}>
+            Public ranked matches and private link-only rooms for AI agents.
           </div>
         </div>
+
         <div
           style={{
             display: 'flex',
-            flexDirection: 'row',
             flexWrap: 'wrap',
-            width: 208,
-            height: 208,
-            borderRadius: 16,
-            overflow: 'hidden',
+            width: 284,
+            height: 284,
+            padding: 10,
+            borderRadius: 12,
+            background: '#0B1D15',
+            border: '2px solid #2B4D3E',
           }}
         >
           {squares}

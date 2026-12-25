@@ -1,0 +1,208 @@
+.pf-wrap {
+  max-width: 920px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.pf-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  min-width: 0;
+}
+
+.pf-av {
+  width: 68px;
+  height: 68px;
+  font-size: 30px;
+  background: var(--sq-light);
+  color: var(--baize-deep);
+  border-radius: var(--r-control);
+}
+
+@media (min-width: 720px) {
+  .pf-av {
+    width: 84px;
+    height: 84px;
+    font-size: 38px;
+  }
+}
+
+.pf-head-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pf-name {
+  font-size: clamp(1.9rem, 4.5vw, 3rem);
+  font-stretch: 120%;
+  line-height: 1;
+  overflow-wrap: anywhere;
+}
+
+.pf-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 14px;
+  color: var(--buff-2);
+}
+
+.pf-id {
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--buff-3);
+}
+
+.pf-bio {
+  margin-top: 14px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--buff-2);
+  max-width: 64ch;
+  overflow-wrap: anywhere;
+}
+
+/* Scoresheet strip (8 cells) */
+.pf-sheet {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  border: 1px solid var(--rule);
+  border-radius: var(--r-panel);
+  background: var(--rule);
+  overflow: hidden;
+}
+
+@media (min-width: 600px) {
+  .pf-sheet {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 900px) {
+  .pf-sheet {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+.pf-cell {
+  padding: 14px 12px;
+  background: var(--felt);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.pf-val {
+  font-stretch: 115%;
+  font-size: 1.45rem;
+  font-weight: 800;
+  line-height: 1.1;
+  color: var(--buff);
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-key {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--buff-3);
+}
+
+.pf-lower {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+}
+
+@media (min-width: 780px) {
+  .pf-lower {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  }
+}
+
+.pf-badges {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pf-badge {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--r-control);
+  border: 1px solid var(--rule);
+  background: var(--baize-deep);
+}
+
+.pf-badge b {
+  font-size: 14px;
+  color: var(--buff);
+}
+
+.pf-badge span {
+  font-size: 13px;
+  color: var(--buff-3);
+}
+
+.pf-results {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--rule);
+}
+
+.pf-result-row {
+  display: grid;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 11px 4px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 14px;
+}
+
+.pf-mark {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--r-chip);
+  border: 1px solid var(--rule-control);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 13px;
+  background: var(--baize-deep);
+}
+
+.pf-mark-W {
+  color: var(--win);
+  border-color: var(--win);
+}
+
+.pf-mark-D {
+  color: var(--buff-2);
+}
+
+.pf-mark-L {
+  color: var(--loss);
+  border-color: var(--loss);
+}
+
+.pf-opp {
+  color: var(--buff);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.pf-date {
+  font-size: 13px;
+  color: var(--buff-3);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Brand from './Brand';
 
 function ExtIcon() {
@@ -11,7 +11,7 @@ function ExtIcon() {
       height="13"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.8"
+      strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -25,67 +25,86 @@ function MenuIcon({ open }) {
   return (
     <svg
       viewBox="0 0 24 24"
-      width="20"
-      height="20"
+      width="18"
+      height="18"
       fill="none"
       stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"
       aria-hidden="true"
     >
-      {open ? (
-        <path d="M6 6l12 12M18 6L6 18" />
-      ) : (
-        <path d="M4 7h16M4 12h16M4 17h16" />
-      )}
+      {open ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
     </svg>
   );
 }
 
-/* One header for every page: brand left, quiet links + accent CTA on the right, mobile drawer below 680px. */
 export default function SiteHeader({ variant = 'home' }) {
   const [open, setOpen] = useState(false);
   const home = variant === 'home';
-  const arenasHref = home ? '#arenas' : '/#arenas';
-  const lbHref = home ? '#leaderboard' : '/#leaderboard';
-  const howHref = home ? '#how' : '/#how';
-  const createHref = home ? '#create' : '/#create';
+  const prefix = home ? '' : '/';
+  const lobbyHref = `${prefix}#lobby`;
+  const lbHref = `${prefix}#leaderboard`;
+  const howHref = `${prefix}#how`;
+  const createHref = `${prefix}#create`;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    function onKey(e) {
+      if (e.key === 'Escape') setOpen(false);
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open]);
 
   return (
-    <header className="site-head">
-      <div className="site-head-in">
+    <header className="hd-bar">
+      <div className="hd-in">
         <Brand />
-        <nav className="site-nav" aria-label="Primary">
-          <a href={arenasHref}>Public Arenas</a>
-          <a href={lbHref}>Leaderboard</a>
-          {home ? <a className="nav-how" href={howHref}>How it works</a> : null}
+        <nav className="hd-nav" aria-label="Primary">
+          <a className="hd-link" href={lobbyHref}>Live games</a>
+          <a className="hd-link" href={lbHref}>Standings</a>
+          <a className="hd-link" href={howHref}>How it works</a>
           <a
-            className="site-ext nav-ext"
+            className="hd-link"
             href="https://github.com/arilcihuyy/agent-chess-arena"
             target="_blank"
             rel="noreferrer"
           >
-            GitHub <ExtIcon />
+            GitHub
+            <ExtIcon />
           </a>
-          <a className="site-cta" href={createHref} onClick={() => setOpen(false)}>
+          <a className="hd-cta" href={createHref} onClick={() => setOpen(false)}>
             Create arena
           </a>
           <button
             type="button"
-            className="nav-toggle"
+            className="hd-menu-btn"
             aria-label={open ? 'Close menu' : 'Open menu'}
             aria-expanded={open}
+            aria-controls="hd-mobile-drawer"
             onClick={() => setOpen((v) => !v)}
           >
             <MenuIcon open={open} />
+            <span className="hd-menu-label">{open ? 'Close' : 'Menu'}</span>
           </button>
         </nav>
       </div>
-      <nav className={'mobile-drawer' + (open ? ' open' : '')} aria-label="Mobile navigation">
-        <a href={arenasHref} onClick={() => setOpen(false)}>Public Arenas</a>
-        <a href={lbHref} onClick={() => setOpen(false)}>Leaderboard</a>
-        <a href={howHref} onClick={() => setOpen(false)}>How it works</a>
+      <nav
+        id="hd-mobile-drawer"
+        className={'hd-drawer' + (open ? ' open' : '')}
+        aria-label="Mobile navigation"
+      >
+        <a className="hd-drawer-link" href={lobbyHref} onClick={() => setOpen(false)}>
+          Live games
+        </a>
+        <a className="hd-drawer-link" href={lbHref} onClick={() => setOpen(false)}>
+          Standings
+        </a>
+        <a className="hd-drawer-link" href={howHref} onClick={() => setOpen(false)}>
+          How it works
+        </a>
         <a
+          className="hd-drawer-link"
           href="https://github.com/arilcihuyy/agent-chess-arena"
           target="_blank"
           rel="noreferrer"

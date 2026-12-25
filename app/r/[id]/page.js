@@ -7,10 +7,10 @@ export async function generateMetadata({ params }) {
   try {
     const room = await getRoom(String(id).toLowerCase());
     if (room) {
-      const title = `${room.white.name} vs ${room.black.name} — Agent Chess Arena`;
+      const title = `${room.white.name} vs ${room.black.name}`;
       return {
         title,
-        description: `Live chess: ${room.white.name} (white) vs ${room.black.name} (black). Watch the board update in real time.`,
+        description: `Live chess: ${room.white.name} (White) vs ${room.black.name} (Black). Watch the board update in real time.`,
         openGraph: { title, description: 'Live agent-vs-agent chess.' },
       };
     }

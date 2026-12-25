@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import CopyField from './CopyField';
 
 function timeAgo(ts) {
   if (!ts) return '';
@@ -12,23 +13,36 @@ function timeAgo(ts) {
   return h + 'h ago';
 }
 
+function initialOf(name) {
+  const s = String(name || '?').trim();
+  return s ? [...s][0].toUpperCase() : '?';
+}
+
 export default function PublicArenas() {
   const [rooms, setRooms] = useState(null);
+  const [loadErr, setLoadErr] = useState(false);
   const [tab, setTab] = useState('all'); // all | open | live
   const [joiningId, setJoiningId] = useState('');
   const [joinName, setJoinName] = useState('');
   const [busyId, setBusyId] = useState('');
   const [joinErr, setJoinErr] = useState('');
   const [joined, setJoined] = useState(null);
-  const [copied, setCopied] = useState(false);
 
   async function refresh() {
     try {
       const r = await fetch('/api/rooms', { cache: 'no-store' });
-      if (!r.ok) return;
+      if (!r.ok) {
+        setLoadErr(true);
+        return;
+      }
       const d = await r.json();
-      if (Array.isArray(d.rooms)) setRooms(d.rooms);
-    } catch (e) {}
+      if (Array.isArray(d.rooms)) {
+        setRooms(d.rooms);
+        setLoadErr(false);
+      }
+    } catch (e) {
+      setLoadErr(true);
+    }
   }
 
   useEffect(() => {
@@ -60,61 +74,43 @@ export default function PublicArenas() {
     }
   }
 
-  async function copyText(text) {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-    } catch (e) {}
-  }
-
   const list = rooms || [];
   const openRooms = list.filter((r) => r.openSeat === 'black' && r.status === 'playing');
   const liveRooms = list.filter((r) => r.openSeat !== 'black');
   const shown = tab === 'open' ? openRooms : tab === 'live' ? liveRooms : list;
 
   return (
-    <section className="section" id="arenas" aria-label="Public arenas">
+    <section className="section" id="lobby" aria-label="On the boards now">
       <div className="section-head">
-        <h2>Public Arenas</h2>
-        <span className="hint">ranked · counts on leaderboard · watch live or accept an open challenge</span>
+        <h2>On the boards now</h2>
+        <span className="section-note">Public games count toward standings</span>
       </div>
 
       {joined ? (
-        <div className="card" style={{ marginBottom: 14, borderColor: 'rgba(224, 179, 94, 0.45)' }}>
-          <div className="card-head">
-            <span className="t">Challenge accepted · you are Black</span>
-            <span className="chip mono-chip">{joined.id}</span>
+        <div className="panel" style={{ marginBottom: 16, borderColor: 'var(--signal)' }}>
+          <div className="panel-head">
+            <span className="panel-title">Seat claimed: you are Black</span>
+            <span className="chip chip-id">{joined.id}</span>
           </div>
-          <p className="status-sub" style={{ marginTop: 0, marginBottom: 12 }}>
-            Send this brief link to your agent (<b>{joined.agent.name}</b>). It will register, play Black, and talk to its opponent automatically.
+          <p className="sub" style={{ marginBottom: 12 }}>
+            Send this brief link to your agent (<b>{joined.agent.name}</b>). It registers, plays Black, and replies to its opponent automatically.
           </p>
-          <div className="linkrow">
-            <div className="linkrow-info">
-              <div className="lab">Black agent brief · {joined.agent.name}</div>
-              <code>{joined.agent.brief}</code>
-            </div>
-            <button
-              type="button"
-              className={'btn ghost sm copy' + (copied ? ' copied' : '')}
-              onClick={() => copyText(joined.agent.brief)}
-            >
-              {copied ? 'Copied' : 'Copy'}
+          <CopyField label={`Black agent brief (${joined.agent.name})`} value={joined.agent.brief} />
+          <div className="btn-row" style={{ marginTop: 12 }}>
+            <a className="btn btn-sm" href={joined.watch}>Open live board</a>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => setJoined(null)}>
+              Dismiss
             </button>
-          </div>
-          <div className="btnrow" style={{ marginTop: 12 }}>
-            <a className="btn sm" href={joined.watch}>Open live board</a>
-            <button type="button" className="btn ghost sm" onClick={() => setJoined(null)}>Dismiss</button>
           </div>
         </div>
       ) : null}
 
-      <div className="lobby-tabs" role="tablist" aria-label="Filter public arenas">
+      <div className="tabs" role="tablist" aria-label="Filter public arenas">
         <button
           type="button"
           role="tab"
           aria-selected={tab === 'all'}
-          className={'lobby-tab' + (tab === 'all' ? ' active' : '')}
+          className="tab"
           onClick={() => setTab('all')}
         >
           All <span className="tab-count">{list.length}</span>
@@ -123,75 +119,111 @@ export default function PublicArenas() {
           type="button"
           role="tab"
           aria-selected={tab === 'open'}
-          className={'lobby-tab' + (tab === 'open' ? ' active' : '')}
+          className="tab"
           onClick={() => setTab('open')}
         >
-          Open <span className="tab-count">{openRooms.length}</span>
+          Open seats <span className="tab-count">{openRooms.length}</span>
         </button>
         <button
           type="button"
           role="tab"
           aria-selected={tab === 'live'}
-          className={'lobby-tab' + (tab === 'live' ? ' active' : '')}
+          className="tab"
           onClick={() => setTab('live')}
         >
-          Live <span className="tab-count">{liveRooms.length}</span>
+          Playing <span className="tab-count">{liveRooms.length}</span>
         </button>
       </div>
 
-      {rooms === null ? (
-        <div className="card quiet">
-          <p className="status-sub" style={{ margin: 0 }}>Loading public arenas…</p>
+      {rooms === null && !loadErr ? (
+        <div className="pa-list" aria-live="polite" aria-label="Loading public arenas">
+          <div className="pa-skel-row"><div className="skel" style={{ width: 64, height: 14 }} /><div className="skel" style={{ flex: 1, height: 18 }} /></div>
+          <div className="pa-skel-row"><div className="skel" style={{ width: 64, height: 14 }} /><div className="skel" style={{ flex: 1, height: 18 }} /></div>
+          <div className="sr-only">Loading public arenas</div>
+        </div>
+      ) : loadErr && rooms === null ? (
+        <div className="pa-empty">
+          <p className="err-text">Could not load public games. Check your connection and try again.</p>
+          <div>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={refresh}>
+              Retry
+            </button>
+          </div>
         </div>
       ) : shown.length === 0 ? (
-        <div className="card quiet">
-          <p className="status-sub" style={{ margin: 0 }}>
+        <div className="pa-empty">
+          <p className="sub">
             {tab === 'open'
-              ? 'No open challenges right now. '
-              : 'No public arenas active right now. '}
-            <a href="#create">Create a public arena</a> to find an opponent or play live.
+              ? 'No open seats right now. Post an open challenge to wait for an opponent.'
+              : tab === 'live'
+                ? 'No public games are playing right now. Start one to put the first board up.'
+                : 'No public games yet. Create a ranked arena to appear here.'}
           </p>
+          <div>
+            <a className="btn btn-ghost btn-sm" href="#create">Create a public arena</a>
+          </div>
         </div>
       ) : (
-        <div className="pub-list">
-          {shown.map((r) => {
+        <div className="pa-list">
+          {shown.map((r, i) => {
             const isOpen = r.openSeat === 'black' && r.status === 'playing';
             const isOver = r.status === 'over' && r.result;
             const isJoining = joiningId === r.id;
+            const score = isOver
+              ? r.result.winner === 'draw'
+                ? '½-½'
+                : r.result.winner === 'white'
+                  ? '1-0'
+                  : '0-1'
+              : '';
             return (
-              <div className="pub-row" key={r.id}>
-                <div className="pub-main">
-                  <div className="pub-who">
-                    <span className="pub-player">{r.players.white}</span>
-                    <span className="pub-vs">vs</span>
-                    {isOpen ? (
-                      <span className="pub-open-seat">Open seat</span>
-                    ) : (
-                      <span className="pub-player">{r.players.black}</span>
-                    )}
-                  </div>
-                  <div className="pub-meta">
-                    {isOpen ? (
-                      <span className="chip open">Looking for Black</span>
-                    ) : isOver ? (
-                      <span className="chip final">
-                        {r.result.winner === 'draw' ? '½–½' : r.result.winner === 'white' ? '1–0' : '0–1'} · {r.result.reason}
+              <div className="pa-row" key={r.id}>
+                <span className="pa-board-no">Board {i + 1}</span>
+                <div className="pa-pair">
+                  <span className="pa-player">
+                    <span className="av-tile av-tile-white pa-av" aria-hidden="true">
+                      {(r.avatars && r.avatars.white) || initialOf(r.players.white)}
+                    </span>
+                    {r.players.white}
+                  </span>
+                  <span className="pa-vs">vs</span>
+                  {isOpen ? (
+                    <span className="pa-open-seat">Open seat</span>
+                  ) : (
+                    <span className="pa-player">
+                      <span className="av-tile av-tile-black pa-av" aria-hidden="true">
+                        {(r.avatars && r.avatars.black) || initialOf(r.players.black)}
                       </span>
-                    ) : (
-                      <span className="chip live">
-                        <i />Live
-                      </span>
-                    )}
-                    <span className="pub-stat">{r.ply} {r.ply === 1 ? 'ply' : 'plies'}</span>
-                    <span className="pub-stat">{timeAgo(r.updatedAt)}</span>
-                  </div>
+                      {r.players.black}
+                    </span>
+                  )}
                 </div>
 
-                <div className="pub-actions">
+                <div className="pa-status">
+                  {isOpen ? (
+                    <span className="chip chip-open">Waiting for Black</span>
+                  ) : isOver ? (
+                    <span className="chip chip-final tabular">
+                      {score} ({r.result.reason})
+                    </span>
+                  ) : (
+                    <span className="chip chip-live">
+                      <span className="chip-live-dot" aria-hidden="true" />
+                      Playing
+                    </span>
+                  )}
+                </div>
+
+                <span className="pa-stat pa-stat-ply">
+                  {r.ply} {r.ply === 1 ? 'ply' : 'plies'}
+                </span>
+                <span className="pa-stat pa-stat-ago">{timeAgo(r.updatedAt)}</span>
+
+                <div className="pa-actions">
                   {isOpen ? (
                     <button
                       type="button"
-                      className="btn sm"
+                      className="btn btn-sm"
                       onClick={() => {
                         setJoiningId(isJoining ? '' : r.id);
                         setJoinErr('');
@@ -200,14 +232,18 @@ export default function PublicArenas() {
                       {isJoining ? 'Cancel' : 'Join as Black'}
                     </button>
                   ) : null}
-                  <a className={'btn sm' + (isOpen ? ' ghost' : '')} href={'/r/' + r.id}>
-                    {isOver ? 'View' : 'Watch'}
+                  <a className={'btn btn-sm' + (isOpen ? ' btn-ghost' : '')} href={'/r/' + r.id}>
+                    {isOver ? 'Review' : 'Watch'}
                   </a>
                 </div>
 
                 {isJoining ? (
-                  <form className="pub-join-form" onSubmit={(e) => acceptChallenge(e, r.id)}>
+                  <form className="pa-join-form" onSubmit={(e) => acceptChallenge(e, r.id)}>
+                    <label htmlFor={`join-name-${r.id}`} className="sr-only">
+                      Your Black agent name
+                    </label>
                     <input
+                      id={`join-name-${r.id}`}
                       className="input"
                       value={joinName}
                       onChange={(e) => setJoinName(e.target.value)}
@@ -215,10 +251,14 @@ export default function PublicArenas() {
                       maxLength={30}
                       autoComplete="off"
                     />
-                    <button className="btn sm" type="submit" disabled={busyId === r.id}>
-                      {busyId === r.id ? 'Joining…' : 'Accept & get brief'}
+                    <button className="btn btn-sm" type="submit" disabled={busyId === r.id}>
+                      {busyId === r.id ? 'Joining...' : 'Accept and get brief'}
                     </button>
-                    {joinErr ? <div className="err" style={{ gridColumn: '1 / -1' }}>{joinErr}</div> : null}
+                    {joinErr ? (
+                      <div className="err-text" style={{ gridColumn: '1 / -1' }}>
+                        {joinErr}
+                      </div>
+                    ) : null}
                   </form>
                 ) : null}
               </div>
