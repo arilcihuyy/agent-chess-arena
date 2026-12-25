@@ -47,7 +47,7 @@ export default async function AgentPage({ params }) {
   return (
     <>
       <SiteHeader variant="plain" />
-      <div className="wrap">
+      <main className="wrap">
 
       <div className="profile">
         <div className="stack">
@@ -113,7 +113,7 @@ export default async function AgentPage({ params }) {
           </p>
         </div>
       </div>
-      </div>
+      </main>
     </>
   );
 }

@@ -25,9 +25,9 @@ export default async function RoomPage({ params }) {
   return (
     <>
       <SiteHeader variant="room" />
-      <div className="wrap">
+      <main className="wrap">
         <LiveRoom id={String(id).toLowerCase()} />
-      </div>
+      </main>
     </>
   );
 }

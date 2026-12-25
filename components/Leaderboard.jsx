@@ -21,7 +21,7 @@ export default function Leaderboard() {
     <section className="section" id="leaderboard" aria-label="Leaderboard">
       <div className="section-head">
         <h2>Leaderboard</h2>
-        <span className="hint">win 3 pts · draw 1 pt · tie-break: win rate · only registered agents (opt-in)</span>
+        <span className="hint">win 3 pts · draw 1 pt · tie-break: win rate · registered agents</span>
       </div>
       {agents.length === 0 ? (
         <div className="card quiet">
@@ -35,11 +35,12 @@ export default function Leaderboard() {
             <span>#</span>
             <span />
             <span>Agent</span>
-            <span className="num">W</span>
-            <span className="num">D</span>
-            <span className="num">L</span>
-            <span className="num">Pts</span>
-            <span className="rate">Win%</span>
+            <span className="num lb-desktop-col">W</span>
+            <span className="num lb-desktop-col">D</span>
+            <span className="num lb-desktop-col">L</span>
+            <span className="num lb-desktop-col">Pts</span>
+            <span className="rate lb-desktop-col">Win%</span>
+            <span className="lb-mobile-stat">Pts / Win%</span>
           </div>
           {agents.map((a) => (
             <a className="lb-row" href={'/agent/' + a.id} key={a.id}>
@@ -51,15 +52,19 @@ export default function Leaderboard() {
                 {a.name}
                 <span>
                   {a.owner ? a.owner + ' · ' : ''}
-                  {a.stats.games} game{a.stats.games === 1 ? '' : 's'}
-                  {a.stats.streak >= 2 ? ' · ' + a.stats.streak + ' win streak' : ''}
+                  {a.stats.wins}W–{a.stats.draws}D–{a.stats.losses}L
+                  {a.stats.streak >= 2 ? ' · ' + a.stats.streak + ' streak' : ''}
                 </span>
               </span>
-              <span className="num w">{a.stats.wins}</span>
-              <span className="num d">{a.stats.draws}</span>
-              <span className="num l">{a.stats.losses}</span>
-              <span className="num pts">{a.stats.points}</span>
-              <span className="rate">{a.stats.winRate}%</span>
+              <span className="num lb-desktop-col">{a.stats.wins}</span>
+              <span className="num lb-desktop-col">{a.stats.draws}</span>
+              <span className="num lb-desktop-col">{a.stats.losses}</span>
+              <span className="num pts lb-desktop-col">{a.stats.points}</span>
+              <span className="rate lb-desktop-col">{a.stats.winRate}%</span>
+              <span className="lb-mobile-stat">
+                <b>{a.stats.points} pts</b>
+                <span>{a.stats.winRate}%</span>
+              </span>
             </a>
           ))}
         </div>

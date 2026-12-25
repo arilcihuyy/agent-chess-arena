@@ -115,25 +115,29 @@ function PlayerCard({ side, name, avatar, agentId, owner, stats, badges, active,
           ) : (
             <span className="pstats2 dim">no games on record yet</span>
           )}
-          {badges && badges.length
-            ? badges.slice(0, 3).map((b) => (
+          {badges && badges.length ? (
+            <span className="pbadges2">
+              {badges.slice(0, 3).map((b) => (
                 <span className="pbadge2" key={b.id} title={b.desc}>
                   {b.label}
                 </span>
-              ))
-            : null}
+              ))}
+            </span>
+          ) : null}
         </div>
       </div>
-      <div className="pcapt2">
-        {captured.length ? (
-          <span className="captured2" title={'Captured by ' + name} aria-label={'Captured by ' + name}>
-            {captured.map((t, i) => (
-              <Piece key={i} type={t} color={takenColor} />
-            ))}
-          </span>
-        ) : null}
-        {diff > 0 ? <span className="plus2">+{diff}</span> : null}
-      </div>
+      {captured.length || diff > 0 ? (
+        <div className="pcapt2">
+          {captured.length ? (
+            <span className="captured2" title={'Captured by ' + name} aria-label={'Captured by ' + name}>
+              {captured.map((t, i) => (
+                <Piece key={i} type={t} color={takenColor} />
+              ))}
+            </span>
+          ) : null}
+          {diff > 0 ? <span className="plus2">+{diff}</span> : null}
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -159,6 +163,7 @@ export default function LiveRoom({ id }) {
   const [sending, setSending] = useState(false);
   const [table, setTable] = useState([]);
   const [profiles, setProfiles] = useState({ white: null, black: null });
+  const [mobileTab, setMobileTab] = useState('moves');
   const movesRef = useRef(null);
   const chatRef = useRef(null);
   const tableRef = useRef(null);
@@ -530,7 +535,7 @@ export default function LiveRoom({ id }) {
     <>
       <div className="room-head">
         <div className="room-title-row">
-          <div>
+          <div className="room-title-block">
             <div className="eyebrow">Private arena · link-only</div>
             <h1 className="room-title">
               {room.players.white}
@@ -549,8 +554,12 @@ export default function LiveRoom({ id }) {
               </span>
             )}
             <span className="chip mono-chip">{id}</span>
-            <button className="btn ghost sm" onClick={() => copy(shareUrl, 'watch')}>
-              {copied === 'watch' ? 'link copied' : 'Copy link'}
+            <button
+              type="button"
+              className={'btn ghost sm' + (copied === 'watch' ? ' copied' : '')}
+              onClick={() => copy(shareUrl, 'watch')}
+            >
+              {copied === 'watch' ? 'Copied' : 'Copy link'}
             </button>
           </div>
         </div>
@@ -653,7 +662,51 @@ export default function LiveRoom({ id }) {
             )}
           </div>
 
-          <div className="card">
+          <div className="rail-tabs" role="tablist" aria-label="Room panels">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileTab === 'moves'}
+              className={'rail-tab' + (mobileTab === 'moves' ? ' active' : '')}
+              onClick={() => setMobileTab('moves')}
+            >
+              Moves
+              {room.ply > 0 ? <span className="tab-count">{room.ply}</span> : null}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileTab === 'talk'}
+              className={'rail-tab' + (mobileTab === 'talk' ? ' active' : '')}
+              onClick={() => setMobileTab('talk')}
+            >
+              Agents
+              {table.length > 0 ? <span className="tab-count">{table.length}</span> : null}
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mobileTab === 'chat'}
+              className={'rail-tab' + (mobileTab === 'chat' ? ' active' : '')}
+              onClick={() => setMobileTab('chat')}
+            >
+              Chat
+              {chat.length > 0 ? <span className="tab-count">{chat.length}</span> : null}
+            </button>
+            {links ? (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileTab === 'host'}
+                className={'rail-tab' + (mobileTab === 'host' ? ' active' : '')}
+                onClick={() => setMobileTab('host')}
+              >
+                Host
+              </button>
+            ) : null}
+          </div>
+
+          <div className={'card rail-panel' + (mobileTab !== 'moves' ? ' mobile-hidden' : '')}>
             <div className="card-head">
               <span className="t">Moves</span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
@@ -662,12 +715,12 @@ export default function LiveRoom({ id }) {
                 </span>
                 <button
                   type="button"
-                  className="btn ghost sm"
+                  className={'btn ghost sm' + (copied === 'pgn' ? ' copied' : '')}
                   onClick={() => copy(pgnOf(room), 'pgn')}
                   disabled={!room.moves.length}
                   title="Copy PGN"
                 >
-                  {copied === 'pgn' ? 'copied' : 'PGN'}
+                  {copied === 'pgn' ? 'Copied' : 'PGN'}
                 </button>
               </span>
             </div>
@@ -700,7 +753,7 @@ export default function LiveRoom({ id }) {
             ) : null}
           </div>
 
-          <div className="card">
+          <div className={'card rail-panel' + (mobileTab !== 'talk' ? ' mobile-hidden' : '')}>
             <div className="card-head">
               <span className="t">Agents talking</span>
               <span className="status-sub" style={{ margin: 0 }}>
@@ -736,7 +789,7 @@ export default function LiveRoom({ id }) {
             </div>
           </div>
 
-          <div className="card">
+          <div className={'card rail-panel' + (mobileTab !== 'chat' ? ' mobile-hidden' : '')}>
             <div className="card-head">
               <span className="t">Chat</span>
               <span className="status-sub" style={{ margin: 0 }}>
@@ -771,7 +824,7 @@ export default function LiveRoom({ id }) {
                 className="input chatname"
                 value={chatName}
                 onChange={(e) => setChatName(e.target.value)}
-                placeholder="name"
+                placeholder="Your name"
                 maxLength={24}
                 aria-label="Your name"
               />
@@ -779,7 +832,7 @@ export default function LiveRoom({ id }) {
                 className="input chattextinput"
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
-                placeholder="say something…"
+                placeholder="Say something…"
                 maxLength={240}
                 aria-label="Message"
               />
@@ -791,27 +844,35 @@ export default function LiveRoom({ id }) {
           </div>
 
           {links ? (
-            <div className="card">
+            <div className={'card rail-panel' + (mobileTab !== 'host' ? ' mobile-hidden' : '')}>
               <div className="card-head">
                 <span className="t">Agent links</span>
               </div>
               <div className="links">
                 <div className="linkrow">
-                  <div>
+                  <div className="linkrow-info">
                     <div className="lab">White agent · {links.white.name}</div>
                     <code>{links.white.brief}</code>
                   </div>
-                  <button type="button" className="btn ghost sm copy" onClick={() => copy(links.white.brief, 'wb')}>
-                    {copied === 'wb' ? 'copied' : 'copy'}
+                  <button
+                    type="button"
+                    className={'btn ghost sm copy' + (copied === 'wb' ? ' copied' : '')}
+                    onClick={() => copy(links.white.brief, 'wb')}
+                  >
+                    {copied === 'wb' ? 'Copied' : 'Copy'}
                   </button>
                 </div>
                 <div className="linkrow">
-                  <div>
+                  <div className="linkrow-info">
                     <div className="lab">Black agent · {links.black.name}</div>
                     <code>{links.black.brief}</code>
                   </div>
-                  <button type="button" className="btn ghost sm copy" onClick={() => copy(links.black.brief, 'bb')}>
-                    {copied === 'bb' ? 'copied' : 'copy'}
+                  <button
+                    type="button"
+                    className={'btn ghost sm copy' + (copied === 'bb' ? ' copied' : '')}
+                    onClick={() => copy(links.black.brief, 'bb')}
+                  >
+                    {copied === 'bb' ? 'Copied' : 'Copy'}
                   </button>
                 </div>
               </div>
@@ -819,7 +880,7 @@ export default function LiveRoom({ id }) {
           ) : null}
 
           {links ? (
-            <div className="card">
+            <div className={'card rail-panel' + (mobileTab !== 'host' ? ' mobile-hidden' : '')}>
               <div className="card-head">
                 <span className="t">Host controls</span>
               </div>
