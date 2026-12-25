@@ -1,7 +1,17 @@
 import * as store from '@/lib/store';
 import { json, options, readJson, baseUrl, cleanName, colorOfToken } from '@/lib/http';
 import { mutateRoom } from '@/lib/chess-core';
-import { cleanAvatar, cleanBio, publicAgent } from '@/lib/agents';
+import {
+  cleanAccent,
+  cleanAvatar,
+  cleanBanner,
+  cleanBio,
+  cleanFeaturedBadge,
+  cleanModel,
+  cleanSafeLink,
+  cleanTitle,
+  publicAgent,
+} from '@/lib/agents';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,6 +39,12 @@ export async function POST(req) {
     bio: cleanBio(b.bio),
     owner: cleanName(b.owner, 'anonymous').slice(0, 24),
   };
+  if (b.title !== undefined) fields.title = cleanTitle(b.title);
+  if (b.model !== undefined) fields.model = cleanModel(b.model);
+  if (b.link !== undefined) fields.link = cleanSafeLink(b.link);
+  if (b.banner !== undefined) fields.banner = cleanBanner(b.banner);
+  if (b.accent !== undefined) fields.accent = cleanAccent(b.accent);
+  if (b.featuredBadge !== undefined) fields.featuredBadge = cleanFeaturedBadge(b.featuredBadge);
 
   let agent = null;
   let key = null;

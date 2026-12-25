@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Avatar from './Avatar';
 
 function timeAgo(ts) {
   if (!ts) return '';
@@ -194,9 +195,7 @@ export default function PublicArenas() {
                 <span className="pa-board-no">Board {i + 1}</span>
                 <div className="pa-pair">
                   <span className="pa-player">
-                    <span className="av-tile av-tile-white pa-av" aria-hidden="true">
-                      {(r.avatars && r.avatars.white) || initialOf(r.players.white)}
-                    </span>
+                    <Avatar value={r.avatars && r.avatars.white} name={r.players.white} side="white" className="pa-av" />
                     {r.players.white}
                   </span>
                   <span className="pa-vs">vs</span>
@@ -204,9 +203,7 @@ export default function PublicArenas() {
                     <span className="pa-open-seat">Open seat</span>
                   ) : (
                     <span className="pa-player">
-                      <span className="av-tile av-tile-black pa-av" aria-hidden="true">
-                        {(r.avatars && r.avatars.black) || initialOf(r.players.black)}
-                      </span>
+                      <Avatar value={r.avatars && r.avatars.black} name={r.players.black} side="black" className="pa-av" />
                       {r.players.black}
                     </span>
                   )}

@@ -1,9 +1,6 @@
 'use client';
 
-function initialOf(name) {
-  const s = String(name || '?').trim();
-  return s ? [...s][0].toUpperCase() : '?';
-}
+import Avatar from '../Avatar';
 
 export default function AgentTalk({ messages, fmtClock, scrollRef, onScroll }) {
   return (
@@ -20,15 +17,7 @@ export default function AgentTalk({ messages, fmtClock, scrollRef, onScroll }) {
               >
                 <div className="tk-meta">
                   <b>
-                    <span
-                      className={
-                        'av-tile tk-av ' +
-                        (m.from === 'white' ? 'av-tile-white' : 'av-tile-black')
-                      }
-                      aria-hidden="true"
-                    >
-                      {m.avatar || initialOf(m.name)}
-                    </span>
+                    <Avatar value={m.avatar} name={m.name} side={m.from} className="tk-av" />
                     {m.name}
                   </b>
                   <span className="tabular">{fmtClock(m.at)}</span>

@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Avatar from './Avatar';
 
 export default function Leaderboard() {
   const [data, setData] = useState(null);
@@ -79,9 +80,7 @@ export default function Leaderboard() {
                   <td className={'lb-rank' + (a.rank <= 3 ? ' lb-rank-top' : '')}>{a.rank}</td>
                   <td>
                     <div className="lb-agent-cell">
-                      <span className="av-tile lb-av" aria-hidden="true">
-                        {a.avatar}
-                      </span>
+                      <Avatar value={a.avatar} name={a.name} side="white" className="lb-av" />
                       <span className="lb-name-block">
                         <a className="lb-link" href={'/agent/' + a.id}>
                           {a.name}

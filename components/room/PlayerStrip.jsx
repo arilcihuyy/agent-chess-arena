@@ -1,5 +1,6 @@
 'use client';
 
+import Avatar from '../Avatar';
 import Piece from '../Piece';
 
 function initialOf(name) {
@@ -25,12 +26,7 @@ export default function PlayerStrip({
 
   return (
     <div className={'ps-strip' + (active ? ' ps-active' : '')}>
-      <span
-        className={'av-tile ps-av ' + (side === 'white' ? 'av-tile-white' : 'av-tile-black')}
-        aria-hidden="true"
-      >
-        {avatar || initialOf(name)}
-      </span>
+      <Avatar value={avatar} name={name} side={side} className="ps-av" />
 
       <div className="ps-main">
         <div className="ps-top">

@@ -1,9 +1,99 @@
 .pf-wrap {
-  max-width: 920px;
+  max-width: 980px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 20px;
+  --pf-accent: var(--signal);
+}
+
+/* Customizable hero card + 6 Club Night banner themes */
+.pf-hero {
+  position: relative;
+  border: 1px solid var(--rule);
+  border-top: 3px solid var(--pf-accent);
+  border-radius: var(--r-panel);
+  padding: 20px;
+  min-width: 0;
+  overflow: hidden;
+  background: var(--felt);
+}
+
+@media (min-width: 720px) {
+  .pf-hero {
+    padding: 26px 28px;
+  }
+}
+
+.pf-banner-baize {
+  background: var(--felt);
+}
+
+.pf-banner-checkers {
+  background-color: var(--felt);
+  background-image:
+    linear-gradient(45deg, rgba(11, 29, 21, 0.42) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(11, 29, 21, 0.42) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(11, 29, 21, 0.42) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(11, 29, 21, 0.42) 75%);
+  background-size: 36px 36px;
+  background-position: 0 0, 0 18px, 18px -18px, -18px 0;
+}
+
+.pf-banner-diagonal {
+  background-color: var(--felt);
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(11, 29, 21, 0.36) 0,
+    rgba(11, 29, 21, 0.36) 14px,
+    transparent 14px,
+    transparent 28px
+  );
+}
+
+.pf-banner-ivory {
+  background: linear-gradient(125deg, #254536 0%, #173428 58%, #0b1d15 100%);
+}
+
+.pf-banner-ember {
+  background: linear-gradient(125deg, #2b211a 0%, #173428 65%, #0b1d15 100%);
+}
+
+.pf-banner-horizon {
+  background: linear-gradient(180deg, #1e4032 0%, #173428 50%, #0b1d15 100%);
+}
+
+.pf-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.pf-rank-plaque {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 10px;
+  border-radius: var(--r-chip);
+  border: 1px solid var(--rule-control);
+  background: rgba(11, 29, 21, 0.85);
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+}
+
+.pf-rank-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.pf-edit-btn {
+  background: rgba(11, 29, 21, 0.72);
 }
 
 .pf-head {
@@ -14,20 +104,31 @@
 }
 
 .pf-av {
-  width: 68px;
-  height: 68px;
-  font-size: 30px;
-  background: var(--sq-light);
-  color: var(--baize-deep);
-  border-radius: var(--r-control);
+  width: 72px;
+  height: 72px;
+  font-size: 32px;
+  border-radius: 12px;
+  border: 2px solid var(--pf-accent);
+  overflow: hidden;
 }
 
 @media (min-width: 720px) {
   .pf-av {
-    width: 84px;
-    height: 84px;
-    font-size: 38px;
+    width: 90px;
+    height: 90px;
+    font-size: 40px;
   }
+}
+
+.av-preset {
+  overflow: hidden;
+  padding: 0;
+  background: transparent;
+  border-radius: var(--r-chip);
+}
+
+.av-preset svg {
+  display: block;
 }
 
 .pf-head-copy {
@@ -35,6 +136,14 @@
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+  flex: 1 1 auto;
+}
+
+.pf-name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
 }
 
 .pf-name {
@@ -44,10 +153,29 @@
   overflow-wrap: anywhere;
 }
 
+.pf-featured {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px 3px 4px;
+  border-radius: var(--r-chip);
+  background: rgba(11, 29, 21, 0.82);
+  border: 1px solid var(--rule-control);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--buff);
+}
+
+.pf-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--pf-accent);
+}
+
 .pf-meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px 16px;
+  gap: 4px 16px;
   font-size: 14px;
   color: var(--buff-2);
 }
@@ -58,13 +186,147 @@
   color: var(--buff-3);
 }
 
+.pf-ext {
+  color: var(--buff);
+  font-weight: 600;
+}
+
 .pf-bio {
-  margin-top: 14px;
+  margin-top: 16px;
   font-size: 15px;
   line-height: 1.55;
   color: var(--buff-2);
   max-width: 64ch;
   overflow-wrap: anywhere;
+}
+
+/* Customizer drawer */
+.pf-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  border-color: var(--pf-accent);
+}
+
+.pf-ed-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pf-avatar-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .pf-avatar-grid {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+  }
+}
+
+.pf-av-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 4px;
+  border-radius: var(--r-control);
+  border: 1px solid var(--rule);
+  background: var(--baize-deep);
+  color: var(--buff-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.pf-av-opt.active {
+  border-color: var(--pf-accent);
+  color: var(--buff);
+  background: var(--felt-hi);
+}
+
+.pf-ed-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.pf-banner-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (min-width: 640px) {
+  .pf-banner-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.pf-ban-opt {
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: var(--r-control);
+  border: 1px solid var(--rule-control);
+  color: var(--buff);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: left;
+}
+
+.pf-ban-opt.active {
+  border-color: var(--pf-accent);
+  box-shadow: inset 0 0 0 1px var(--pf-accent);
+}
+
+.pf-accent-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.pf-acc-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: var(--r-control);
+  border: 1px solid var(--rule);
+  background: var(--baize-deep);
+  color: var(--buff-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pf-acc-opt.active {
+  border-color: var(--pf-accent);
+  color: var(--buff);
+  background: var(--felt-hi);
+}
+
+.pf-acc-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.pf-ed-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+
+@media (min-width: 640px) {
+  .pf-ed-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .pf-span-2 {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Scoresheet strip (8 cells) */
@@ -117,40 +379,135 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
+  align-items: start;
 }
 
-@media (min-width: 780px) {
+@media (min-width: 820px) {
   .pf-lower {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
   }
 }
 
-.pf-badges {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+/* Competitive Badge Crests */
+.pf-crest-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
 }
 
-.pf-badge {
+@media (min-width: 540px) {
+  .pf-crest-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.pf-crest-card {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 10px 12px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
   border-radius: var(--r-control);
   border: 1px solid var(--rule);
   background: var(--baize-deep);
+  min-width: 0;
 }
 
-.pf-badge b {
+.pf-tier-bronze {
+  border-color: rgba(216, 154, 108, 0.55);
+}
+
+.pf-tier-silver {
+  border-color: rgba(198, 210, 216, 0.55);
+}
+
+.pf-tier-gold {
+  border-color: rgba(242, 193, 78, 0.65);
+}
+
+.pf-tier-apex {
+  border-color: rgba(255, 138, 42, 0.78);
+}
+
+.pf-crest-locked {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.bc-crest {
+  flex-shrink: 0;
+  display: block;
+}
+
+.pf-crest-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.pf-crest-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.pf-crest-top b {
   font-size: 14px;
   color: var(--buff);
 }
 
-.pf-badge span {
+.pf-tier-tag {
+  font-size: 11px;
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 4px;
+  line-height: 1.2;
+}
+
+.pf-crest-copy > span {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--buff-2);
+}
+
+.pf-locked-wrap {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+}
+
+.pf-locked-head {
   font-size: 13px;
+  font-weight: 700;
+  color: var(--buff-3);
+  margin-bottom: 10px;
+}
+
+.pf-prog-text {
+  font-size: 12px;
+  font-weight: 600;
   color: var(--buff-3);
 }
 
+.pf-prog-track {
+  height: 4px;
+  width: 100%;
+  border-radius: 999px;
+  background: var(--felt-hi);
+  overflow: hidden;
+  margin: 2px 0;
+}
+
+.pf-prog-fill {
+  height: 100%;
+  background: var(--pf-accent);
+  border-radius: 999px;
+}
+
+/* Recent games */
 .pf-results {
   display: flex;
   flex-direction: column;
