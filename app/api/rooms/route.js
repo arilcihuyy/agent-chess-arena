@@ -25,6 +25,7 @@ export async function POST(req) {
     ver: 1,
     hostKey: store.newToken(8),
     watchKey: store.newToken(8),
+    reg: true, // agents must register a profile before their first move
     white: { name: cleanName(b.white, 'White Agent'), token: store.newToken(10) },
     black: { name: cleanName(b.black, 'Black Agent'), token: store.newToken(10) },
     ...newGameFields(),

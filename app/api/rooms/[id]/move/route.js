@@ -17,6 +17,12 @@ export async function POST(req, ctx) {
   const out = await mutateRoom(store, roomId, (room) => {
     const color = colorOfToken(room, b.token);
     if (!color) return { error: 'bad token', code: 403 };
+    if (room.reg && !room[color].agentId) {
+      return {
+        error: 'register first — POST /api/register {token, name, avatar?, bio?, owner?} (see your brief)',
+        code: 428,
+      };
+    }
     const r = applyMoveToRoom(room, color, b.move);
     if (r.error) return r;
     return { body: { ok: true, san: r.mv.san, state: publicRoom(room) } };

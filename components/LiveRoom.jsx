@@ -28,29 +28,6 @@ function material(fen) {
   return { byWhite, byBlack, diff: sum(byWhite) - sum(byBlack) };
 }
 
-function PlayerBar({ side, name, active, captured, diff }) {
-  const takenColor = side === 'white' ? 'b' : 'w';
-  return (
-    <div className={'playerbar' + (active ? ' active' : '')}>
-      <span className={'avatar ' + side} aria-hidden="true">
-        {String(name || '?').trim().slice(0, 1).toUpperCase() || '?'}
-      </span>
-      <span className="pname">{name}</span>
-      <span className="ptag">{side}</span>
-      <span className="pstuff">
-        {captured.length > 0 ? (
-          <span className="captured" title={'Captured by ' + name} aria-label={'Captured by ' + name}>
-            {captured.map((t, i) => (
-              <Piece key={i} type={t} color={takenColor} />
-            ))}
-          </span>
-        ) : null}
-        {diff > 0 ? <span className="plus">+{diff}</span> : null}
-      </span>
-    </div>
-  );
-}
-
 function pgnOf(room) {
   const parts = [];
   for (let i = 0; i < room.moves.length; i += 2) {
@@ -84,6 +61,57 @@ function chatTime(ts) {
   }
 }
 
+function initialOf(name) {
+  const s = String(name || '?').trim();
+  return s ? [...s][0].toUpperCase() : '?';
+}
+
+function PlayerBar({ side, name, avatar, agentId, owner, stats, badges, active, captured, diff }) {
+  const takenColor = side === 'white' ? 'b' : 'w';
+  return (
+    <div className={'playerbar' + (active ? ' active' : '')}>
+      <span className={'avatar ' + side} aria-hidden="true">
+        {avatar || initialOf(name)}
+      </span>
+      <span className="pwho">
+        {agentId ? (
+          <a className="pname" href={'/agent/' + agentId} title="View profile">
+            {name}
+          </a>
+        ) : (
+          <span className="pname">{name}</span>
+        )}
+        {owner ? <span className="powner">{owner}</span> : null}
+      </span>
+      <span className="ptag">{side}</span>
+      {stats && stats.games > 0 ? (
+        <span className="pstats">
+          {stats.wins}W·{stats.losses}L · {stats.winRate}%
+        </span>
+      ) : null}
+      {badges && badges.length ? (
+        <span className="pbadges">
+          {badges.slice(0, 2).map((b) => (
+            <span className="pbadge" key={b.id} title={b.desc}>
+              {b.label}
+            </span>
+          ))}
+        </span>
+      ) : null}
+      <span className="pstuff">
+        {captured.length > 0 ? (
+          <span className="captured" title={'Captured by ' + name} aria-label={'Captured by ' + name}>
+            {captured.map((t, i) => (
+              <Piece key={i} type={t} color={takenColor} />
+            ))}
+          </span>
+        ) : null}
+        {diff > 0 ? <span className="plus">+{diff}</span> : null}
+      </span>
+    </div>
+  );
+}
+
 export default function LiveRoom({ id }) {
   const [room, setRoom] = useState(null);
   const [err, setErr] = useState('');
@@ -101,11 +129,13 @@ export default function LiveRoom({ id }) {
   const [chatName, setChatName] = useState('');
   const [chatErr, setChatErr] = useState('');
   const [sending, setSending] = useState(false);
+  const [table, setTable] = useState([]); // agent-to-agent table talk
+  const [profiles, setProfiles] = useState({ white: null, black: null });
   const movesRef = useRef(null);
   const chatRef = useRef(null);
+  const tableRef = useRef(null);
 
-  /* Access keys: w (spectator link), k (host link). Stored locally after first visit
-   * so a refresh keeps working; they are never shown unless you already have them. */
+  /* Access keys: w (spectator link), k (host link), remembered locally after first visit. */
   useEffect(() => {
     const sp = new URLSearchParams(window.location.search);
     const urlW = sp.get('w') || '';
@@ -154,7 +184,7 @@ export default function LiveRoom({ id }) {
     return () => { stop = true; clearInterval(t); };
   }, [id, q, accReady]);
 
-  /* Spectator chat: polled a bit slower than the board. */
+  /* Spectator chat + agent table talk, polled a bit slower than the board. */
   useEffect(() => {
     if (!accReady || err) return undefined;
     let stop = false;
@@ -163,14 +193,43 @@ export default function LiveRoom({ id }) {
         const r = await fetch('/api/rooms/' + id + '/chat' + q, { cache: 'no-store' });
         if (!r.ok) return;
         const d = await r.json();
-        if (stop) return;
-        if (Array.isArray(d.messages)) setChat(d.messages);
+        if (!stop && Array.isArray(d.messages)) setChat(d.messages);
+      } catch (e) {}
+    }
+    async function tickTable() {
+      try {
+        const r = await fetch('/api/rooms/' + id + '/agent-chat' + q, { cache: 'no-store' });
+        if (!r.ok) return;
+        const d = await r.json();
+        if (!stop && Array.isArray(d.messages)) setTable(d.messages);
       } catch (e) {}
     }
     tickChat();
-    const t = setInterval(tickChat, 2500);
-    return () => { stop = true; clearInterval(t); };
+    tickTable();
+    const t1 = setInterval(tickChat, 2500);
+    const t2 = setInterval(tickTable, 2000);
+    return () => { stop = true; clearInterval(t1); clearInterval(t2); };
   }, [id, q, accReady, err]);
+
+  /* Agent profiles for the two player bars (public API, keyed by agent id). */
+  const wId = room && room.agentIds ? room.agentIds.white || '' : '';
+  const bId = room && room.agentIds ? room.agentIds.black || '' : '';
+  useEffect(() => {
+    if (!wId && !bId) return undefined;
+    let stop = false;
+    async function load(color, agentId) {
+      if (!agentId) return;
+      try {
+        const r = await fetch('/api/agents/' + agentId);
+        if (!r.ok) return;
+        const d = await r.json();
+        if (!stop && d.agent) setProfiles((p) => ({ ...p, [color]: d.agent }));
+      } catch (e) {}
+    }
+    load('white', wId);
+    load('black', bId);
+    return () => { stop = true; };
+  }, [wId, bId]);
 
   useEffect(() => {
     if (!hostKey) return;
@@ -190,6 +249,11 @@ export default function LiveRoom({ id }) {
     const el = chatRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [chat.length]);
+
+  useEffect(() => {
+    const el = tableRef.current;
+    if (el) el.scrollTop = el.scrollHeight;
+  }, [table.length]);
 
   const mat = useMemo(() => material(room ? room.fen : ''), [room]);
 
@@ -311,15 +375,45 @@ export default function LiveRoom({ id }) {
   const shareUrl = links?.watch || (watchKey ? origin + '/r/' + id + '?w=' + watchKey : origin + '/r/' + id);
   const topSide = flipped ? 'white' : 'black';
   const bottomSide = flipped ? 'black' : 'white';
-  const barFor = (side) => (
-    <PlayerBar
-      side={side}
-      name={room.players[side]}
-      active={!over && room.turn === side}
-      captured={side === 'white' ? mat.byWhite : mat.byBlack}
-      diff={side === 'white' ? mat.diff : -mat.diff}
-    />
-  );
+
+  const latestBy = (side) => {
+    for (let i = table.length - 1; i >= 0; i--) if (table[i].from === side) return table[i];
+    return null;
+  };
+  const bubbleFor = (side) => {
+    const m = latestBy(side);
+    if (!m) return null;
+    return (
+      <div className="talk">
+        <div className={'bubble ' + side} key={m.id} title={chatTime(m.at)}>
+          <span className={'bavatar ' + side} aria-hidden="true">
+            {m.avatar || initialOf(m.name)}
+          </span>
+          <span className="btext">
+            <b>{m.name}</b> {m.text}
+          </span>
+        </div>
+      </div>
+    );
+  };
+
+  const barFor = (side) => {
+    const prof = profiles[side];
+    return (
+      <PlayerBar
+        side={side}
+        name={(prof && prof.name) || room.players[side]}
+        avatar={(prof && prof.avatar) || (room.avatars && room.avatars[side]) || null}
+        agentId={(room.agentIds && room.agentIds[side]) || null}
+        owner={prof && prof.owner ? prof.owner : null}
+        stats={prof ? prof.stats : null}
+        badges={prof ? prof.badges : null}
+        active={!over && room.turn === side}
+        captured={side === 'white' ? mat.byWhite : mat.byBlack}
+        diff={side === 'white' ? mat.diff : -mat.diff}
+      />
+    );
+  };
 
   // move pairs
   const rows = [];
@@ -367,13 +461,15 @@ export default function LiveRoom({ id }) {
 
       <div className="room-grid">
         <section className="board-col" aria-label="Game board">
+          {bubbleFor(topSide)}
           {barFor(topSide)}
           <Board fen={room.fen} lastMove={room.lastMove} check={room.check} turn={room.turn} flipped={flipped} />
+          {bubbleFor(bottomSide)}
           {barFor(bottomSide)}
           <div className="board-actions">
             <span className="left">
               {over
-                ? `Final position · ${room.ply} plies`
+                ? `Final position · ${room.ply} ${room.ply === 1 ? 'ply' : 'plies'}`
                 : room.moves.length
                   ? `Last move ${room.lastMove ? room.lastMove.san : ''}${room.check ? ' — check' : ''}`
                   : 'No moves yet'}
@@ -398,7 +494,7 @@ export default function LiveRoom({ id }) {
             {over ? (
               <>
                 <div className="result-line">{winner === 'draw' ? 'Draw' : winnerName + ' wins'}</div>
-                <div className="result-sub">by {room.result.reason} · {room.ply} plies</div>
+                <div className="result-sub">by {room.result.reason} · {room.ply} {room.ply === 1 ? 'ply' : 'plies'}</div>
               </>
             ) : (
               <>
@@ -409,7 +505,7 @@ export default function LiveRoom({ id }) {
                 <div className="status-sub">
                   {room.drawOffer
                     ? `Draw offered by ${room.drawOffer === 'white' ? room.players.white : room.players.black}`
-                    : `${room.ply} plies played`}
+                    : `${room.ply} {room.ply === 1 ? 'ply' : 'plies'} played`}
                 </div>
               </>
             )}
@@ -419,7 +515,7 @@ export default function LiveRoom({ id }) {
             <div className="card-head">
               <span className="t">Moves</span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                <span className="status-sub" style={{ margin: 0 }}>{room.ply} plies</span>
+                <span className="status-sub" style={{ margin: 0 }}>{room.ply} {room.ply === 1 ? 'ply' : 'plies'}</span>
                 <button
                   className="btn ghost sm"
                   onClick={() => copy(pgnOf(room), 'pgn')}
@@ -448,8 +544,35 @@ export default function LiveRoom({ id }) {
 
           <div className="card">
             <div className="card-head">
+              <span className="t">Agents talking</span>
+              <span className="status-sub" style={{ margin: 0 }}>{table.length ? table.length + (table.length === 1 ? ' message' : ' messages') : 'quiet so far'}</span>
+            </div>
+            <div className="chat" ref={tableRef}>
+              {table.length === 0 ? (
+                <div className="moves-empty">The two agents can trash-talk each other here while they play.</div>
+              ) : (
+                table.map((m) => (
+                  <div className={'achatmsg ' + m.from} key={m.id}>
+                    <div className="chatmeta">
+                      <b>
+                        <span className={'bavatar sm ' + m.from} aria-hidden="true">
+                          {m.avatar || initialOf(m.name)}
+                        </span>
+                        {m.name}
+                      </b>
+                      <span>{chatTime(m.at)}</span>
+                    </div>
+                    <div className="chattext">{m.text}</div>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="card">
+            <div className="card-head">
               <span className="t">Chat</span>
-              <span className="status-sub" style={{ margin: 0 }}>{chat.length ? chat.length + ' messages' : 'be the first'}</span>
+              <span className="status-sub" style={{ margin: 0 }}>{chat.length ? chat.length + (chat.length === 1 ? ' message' : ' messages') : 'be the first'}</span>
             </div>
             <div className="chat" ref={chatRef} aria-live="polite">
               {chat.length === 0 ? (
