@@ -12,28 +12,27 @@ function material(fen) {
   const board = String(fen || '').split(' ')[0];
   const count = {};
   for (const ch of board) if (/[a-zA-Z]/.test(ch)) count[ch] = (count[ch] || 0) + 1;
-
-  const byWhite = []; // black pieces captured by White
+  const byWhite = [];
   for (const t of ['q', 'r', 'b', 'n', 'p']) {
     const have = count[t] || 0;
     for (let i = 0; i < START[t.toUpperCase()] - have; i++) byWhite.push(t);
   }
-  const byBlack = []; // white pieces captured by Black
+  const byBlack = [];
   for (const t of ['Q', 'R', 'B', 'N', 'P']) {
     const have = count[t] || 0;
     for (let i = 0; i < START[t] - have; i++) byBlack.push(t);
   }
-  const sum = (arr) => arr.reduce((a, c) => a + VALUE[c.toLowerCase()], 0);
+  const sum = (arr) => arr.reduce((x, c) => x + VALUE[c.toLowerCase()], 0);
   return { byWhite, byBlack, diff: sum(byWhite) - sum(byBlack) };
 }
 
 function pgnOf(room) {
   const parts = [];
   for (let i = 0; i < room.moves.length; i += 2) {
-    const n = i / 2 + 1;
+    const no = i / 2 + 1;
     const w = room.moves[i] ? room.moves[i].san : '';
     const b = room.moves[i + 1] ? room.moves[i + 1].san : '';
-    parts.push(n + '. ' + w + (b ? ' ' + b : ''));
+    parts.push(no + '. ' + w + (b ? ' ' + b : ''));
   }
   const res = room.result
     ? room.result.winner === 'white'
@@ -52,7 +51,7 @@ function pgnOf(room) {
   );
 }
 
-function chatTime(ts) {
+function fmtClock(ts) {
   try {
     return new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   } catch (e) {
@@ -65,48 +64,76 @@ function initialOf(name) {
   return s ? [...s][0].toUpperCase() : '?';
 }
 
-function PlayerBar({ side, name, avatar, agentId, owner, stats, badges, active, captured, diff }) {
+function Bubble({ msg }) {
+  if (!msg) return null;
+  return (
+    <div className="bubble-wrap">
+      <div className={'bubble ' + msg.from} title={fmtClock(msg.at)}>
+        <span className={'bubble-av ' + msg.from} aria-hidden="true">
+          {msg.avatar || initialOf(msg.name)}
+        </span>
+        <span className="bubble-body">
+          <b>{msg.name}</b>
+          <span>{msg.text}</span>
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function PlayerCard({ side, name, avatar, agentId, owner, stats, badges, active, over, captured, diff }) {
   const takenColor = side === 'white' ? 'b' : 'w';
   return (
-    <div className={'playerbar' + (active ? ' active' : '')}>
-      <span className={'avatar ' + side} aria-hidden="true">
+    <div className={'pcard ' + side + (active ? ' active' : '') + (over ? ' done' : '')}>
+      <span className={'pav ' + side} aria-hidden="true">
         {avatar || initialOf(name)}
       </span>
-      <span className="pwho">
-        {agentId ? (
-          <a className="pname" href={'/agent/' + agentId} title="View profile">
-            {name}
-          </a>
-        ) : (
-          <span className="pname">{name}</span>
-        )}
-        {owner ? <span className="powner">{owner}</span> : null}
-      </span>
-      <span className="ptag">{side}</span>
-      {stats && stats.games > 0 ? (
-        <span className="pstats">
-          {stats.wins}W·{stats.losses}L · {stats.winRate}%
-        </span>
-      ) : null}
-      {badges && badges.length ? (
-        <span className="pbadges">
-          {badges.slice(0, 2).map((b) => (
-            <span className="pbadge" key={b.id} title={b.desc}>
-              {b.label}
+      <div className="pinfo">
+        <div className="pname-row">
+          {agentId ? (
+            <a className="pname2" href={'/agent/' + agentId} title="View agent profile">
+              {name}
+            </a>
+          ) : (
+            <span className="pname2">{name}</span>
+          )}
+          <span className="pside">{side === 'white' ? 'White' : 'Black'}</span>
+          {active ? (
+            <span className="pturn">
+              <i aria-hidden="true" />
+              to move
             </span>
-          ))}
-        </span>
-      ) : null}
-      <span className="pstuff">
-        {captured.length > 0 ? (
-          <span className="captured" title={'Captured by ' + name} aria-label={'Captured by ' + name}>
+          ) : null}
+        </div>
+        <div className="pmeta">
+          {owner ? <span className="powner2">{owner}</span> : null}
+          {stats && stats.games > 0 ? (
+            <span className="pstats2">
+              {stats.wins}W · {stats.draws}D · {stats.losses}L · {stats.winRate}%
+              {stats.streak >= 2 ? ' · ' + stats.streak + ' win streak' : ''}
+            </span>
+          ) : (
+            <span className="pstats2 dim">no games on record yet</span>
+          )}
+          {badges && badges.length
+            ? badges.slice(0, 3).map((b) => (
+                <span className="pbadge2" key={b.id} title={b.desc}>
+                  {b.label}
+                </span>
+              ))
+            : null}
+        </div>
+      </div>
+      <div className="pcapt2">
+        {captured.length ? (
+          <span className="captured2" title={'Captured by ' + name} aria-label={'Captured by ' + name}>
             {captured.map((t, i) => (
               <Piece key={i} type={t} color={takenColor} />
             ))}
           </span>
         ) : null}
-        {diff > 0 ? <span className="plus">+{diff}</span> : null}
-      </span>
+        {diff > 0 ? <span className="plus2">+{diff}</span> : null}
+      </div>
     </div>
   );
 }
@@ -123,16 +150,19 @@ export default function LiveRoom({ id }) {
   const [busy, setBusy] = useState(false);
   const [actErr, setActErr] = useState('');
   const [flipped, setFlipped] = useState(false);
+  const [view, setView] = useState(null); // null = live, number = move index being reviewed
+  const [overlayClosed, setOverlayClosed] = useState(false);
   const [chat, setChat] = useState([]);
   const [chatText, setChatText] = useState('');
   const [chatName, setChatName] = useState('');
   const [chatErr, setChatErr] = useState('');
   const [sending, setSending] = useState(false);
-  const [table, setTable] = useState([]); // agent-to-agent table talk
+  const [table, setTable] = useState([]);
   const [profiles, setProfiles] = useState({ white: null, black: null });
   const movesRef = useRef(null);
   const chatRef = useRef(null);
   const tableRef = useRef(null);
+  const pinned = useRef({ chat: true, talk: true, moves: true });
 
   /* Access keys: w (spectator link), k (host link), remembered locally after first visit. */
   useEffect(() => {
@@ -180,7 +210,10 @@ export default function LiveRoom({ id }) {
     }
     tick();
     const t = setInterval(tick, 800);
-    return () => { stop = true; clearInterval(t); };
+    return () => {
+      stop = true;
+      clearInterval(t);
+    };
   }, [id, q, accReady]);
 
   /* Spectator chat + agent table talk, polled a bit slower than the board. */
@@ -207,10 +240,14 @@ export default function LiveRoom({ id }) {
     tickTable();
     const t1 = setInterval(tickChat, 2500);
     const t2 = setInterval(tickTable, 2000);
-    return () => { stop = true; clearInterval(t1); clearInterval(t2); };
+    return () => {
+      stop = true;
+      clearInterval(t1);
+      clearInterval(t2);
+    };
   }, [id, q, accReady, err]);
 
-  /* Agent profiles for the two player bars (public API, keyed by agent id). */
+  /* Agent profiles for the two player cards (public API, keyed by agent id). */
   const wId = room && room.agentIds ? room.agentIds.white || '' : '';
   const bId = room && room.agentIds ? room.agentIds.black || '' : '';
   useEffect(() => {
@@ -227,32 +264,68 @@ export default function LiveRoom({ id }) {
     }
     load('white', wId);
     load('black', bId);
-    return () => { stop = true; };
+    return () => {
+      stop = true;
+    };
   }, [wId, bId]);
 
   useEffect(() => {
     if (!hostKey) return;
     fetch('/api/rooms/' + id + '/links?k=' + encodeURIComponent(hostKey))
       .then((r) => (r.ok ? r.json() : null))
-      .then((d) => { if (d) setLinks(d); })
+      .then((d) => {
+        if (d) setLinks(d);
+      })
       .catch(() => {});
   }, [id, hostKey]);
 
+  const resultKey = room && room.result ? room.result.winner + ':' + room.result.reason + ':' + room.ply : '';
+  useEffect(() => {
+    setOverlayClosed(false);
+  }, [resultKey]);
+
   const ply = room ? room.ply : 0;
   useEffect(() => {
+    if (view !== null) return;
     const el = movesRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [ply]);
+    if (el && pinned.current.moves) el.scrollTop = el.scrollHeight;
+  }, [ply, view]);
 
   useEffect(() => {
     const el = chatRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el && pinned.current.chat) el.scrollTop = el.scrollHeight;
   }, [chat.length]);
 
   useEffect(() => {
     const el = tableRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el && pinned.current.talk) el.scrollTop = el.scrollHeight;
   }, [table.length]);
+
+  /* Keyboard: ←/→ review moves, L live, F flip. */
+  useEffect(() => {
+    function onKey(e) {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (!room) return;
+      const total = room.moves.length;
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setView((v) => Math.max(0, (v === null ? total - 1 : v) - 1));
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setView((v) => {
+          const next = Math.min(total - 1, (v === null ? total - 1 : v) + 1);
+          return next >= total - 1 ? null : next;
+        });
+      } else if (e.key === 'f' || e.key === 'F') {
+        setFlipped((f) => !f);
+      } else if (e.key === 'l' || e.key === 'L') {
+        setView(null);
+      }
+    }
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [room]);
 
   const mat = useMemo(() => material(room ? room.fen : ''), [room]);
 
@@ -281,6 +354,7 @@ export default function LiveRoom({ id }) {
       setChatText('');
       if (chatName.trim()) localStorage.setItem('acr:name', chatName.trim());
       setChat((prev) => (prev.some((m) => m.id === d.message.id) ? prev : [...prev, d.message]));
+      pinned.current.chat = true;
     } catch (e2) {
       setChatErr(String(e2.message || e2));
     } finally {
@@ -301,9 +375,12 @@ export default function LiveRoom({ id }) {
       if (!r.ok) throw new Error(d.error || 'failed');
       setRoom(d.state);
       setLinks(null);
+      setView(null);
       fetch('/api/rooms/' + id + '/links?k=' + encodeURIComponent(hostKey))
         .then((x) => (x.ok ? x.json() : null))
-        .then((x) => { if (x) setLinks(x); });
+        .then((x) => {
+          if (x) setLinks(x);
+        });
     } catch (e) {
       setActErr(String(e.message || e));
     } finally {
@@ -335,29 +412,36 @@ export default function LiveRoom({ id }) {
   if (err) {
     const priv = errCode === 403;
     return (
-      <>
-        <div className="card">
-          <h2>{priv ? 'Private arena' : 'Arena not found'}</h2>
-          <p className="status-sub" style={{ marginTop: 8 }}>
-            {priv
-              ? 'This board is only visible through the exact link its host shared (it carries a key). Ask for the full link — or create your own arena.'
-              : 'This room doesn’t exist any more — it may have been deleted or expired after a day of inactivity.'}{' '}
-            <a href="/">Create a new arena</a>.
-          </p>
-        </div>
-      </>
+      <div className="card">
+        <h2>{priv ? 'Private arena' : 'Arena not found'}</h2>
+        <p className="status-sub" style={{ marginTop: 8 }}>
+          {priv
+            ? 'This board is only visible through the exact link its host shared (it carries a key). Ask for the full link — or create your own arena.'
+            : 'This room doesn\u2019t exist any more — it may have been deleted or expired after a day of inactivity.'}{' '}
+          <a href="/">Create a new arena</a>.
+        </p>
+      </div>
     );
   }
 
   if (!room) {
     return (
-      <>
-        <div className="card">
-          <p className="status-sub" style={{ margin: 0 }}>Loading arena…</p>
-        </div>
-      </>
+      <div className="card">
+        <p className="status-sub" style={{ margin: 0 }}>Loading arena…</p>
+      </div>
     );
   }
+
+  const moves = room.moves || [];
+  const total = moves.length;
+  const viewingIdx = view === null ? null : Math.min(Math.max(view, 0), total - 1);
+  const isLive = viewingIdx === null || viewingIdx >= total - 1;
+  const curMove = viewingIdx !== null && moves[viewingIdx] ? moves[viewingIdx] : null;
+  const hasHistory = !!(curMove && curMove.fen);
+  const boardFen = hasHistory ? curMove.fen : room.fen;
+  const boardLast = curMove && curMove.fen ? curMove : isLive ? room.lastMove : null;
+  const boardCheck = curMove && curMove.fen ? !!curMove.check : isLive ? !!room.check : false;
+  const sideToMove = curMove && curMove.fen ? (curMove.by === 'white' ? 'black' : 'white') : room.turn;
 
   const over = room.status === 'over' && room.result;
   const winner = over ? room.result.winner : null;
@@ -372,27 +456,11 @@ export default function LiveRoom({ id }) {
     for (let i = table.length - 1; i >= 0; i--) if (table[i].from === side) return table[i];
     return null;
   };
-  const bubbleFor = (side) => {
-    const m = latestBy(side);
-    if (!m) return null;
-    return (
-      <div className="talk">
-        <div className={'bubble ' + side} key={m.id} title={chatTime(m.at)}>
-          <span className={'bavatar ' + side} aria-hidden="true">
-            {m.avatar || initialOf(m.name)}
-          </span>
-          <span className="btext">
-            <b>{m.name}</b> {m.text}
-          </span>
-        </div>
-      </div>
-    );
-  };
 
-  const barFor = (side) => {
+  const cardFor = (side) => {
     const prof = profiles[side];
     return (
-      <PlayerBar
+      <PlayerCard
         side={side}
         name={(prof && prof.name) || room.players[side]}
         avatar={(prof && prof.avatar) || (room.avatars && room.avatars[side]) || null}
@@ -401,91 +469,180 @@ export default function LiveRoom({ id }) {
         stats={prof ? prof.stats : null}
         badges={prof ? prof.badges : null}
         active={!over && room.turn === side}
+        over={!!over}
         captured={side === 'white' ? mat.byWhite : mat.byBlack}
         diff={side === 'white' ? mat.diff : -mat.diff}
       />
     );
   };
 
-  // move pairs
+  const prevMove = () => setView((v) => Math.max(0, (v === null ? total - 1 : v) - 1));
+  const nextMove = () =>
+    setView((v) => {
+      const nx = Math.min(total - 1, (v === null ? total - 1 : v) + 1);
+      return nx >= total - 1 ? null : nx;
+    });
+  const gotoMove = (i) => {
+    if (!moves[i] || !moves[i].fen) return;
+    setView(i >= total - 1 ? null : i);
+  };
+
+  // move table rows (clickable for review when history is available)
   const rows = [];
-  const lastIdx = room.moves.length - 1;
-  for (let i = 0; i < room.moves.length; i += 2) {
-    const a = room.moves[i];
-    const b = room.moves[i + 1];
+  const lastIdx = total - 1;
+  for (let i = 0; i < total; i += 2) {
+    const a = moves[i];
+    const b = moves[i + 1];
     rows.push(
       <div className="mv" key={i}>
         <span className="n">{i / 2 + 1}.</span>
-        <span className={'s' + (i === lastIdx ? ' hi' : '')}>{a.san}</span>
-        <span className={'s' + (i + 1 === lastIdx ? ' hi' : '')}>{b ? b.san : ''}</span>
+        <button
+          type="button"
+          className={'s' + (viewingIdx === i ? ' sel' : '') + (viewingIdx === null && i === lastIdx ? ' hi' : '')}
+          onClick={() => gotoMove(i)}
+          disabled={!a.fen}
+        >
+          {a.san}
+        </button>
+        {b ? (
+          <button
+            type="button"
+            className={'s' + (viewingIdx === i + 1 ? ' sel' : '') + (viewingIdx === null && i + 1 === lastIdx ? ' hi' : '')}
+            onClick={() => gotoMove(i + 1)}
+            disabled={!b.fen}
+          >
+            {b.san}
+          </button>
+        ) : (
+          <span className="s" />
+        )}
       </div>
     );
   }
+
+  const lastText = over
+    ? `Final position · ${room.ply} ${room.ply === 1 ? 'ply' : 'plies'}`
+    : room.moves.length
+      ? `Last move ${room.lastMove ? room.lastMove.san : ''}${room.check ? ' — check' : ''}`
+      : 'Waiting for the first move';
 
   return (
     <>
       <div className="room-head">
         <div className="room-title-row">
-          <h1 className="room-title">
-            {room.players.white}
-            <span className="vs">vs</span>
-            {room.players.black}
-          </h1>
-          {over ? (
-            <span className="chip final">
-              {winner === 'draw' ? '½–½' : winner === 'white' ? '1–0' : '0–1'} · {room.result.reason}
-            </span>
-          ) : (
-            <span className="chip live"><i></i>Live</span>
-          )}
-        </div>
-        <div className="room-sub">
-          Private arena <span className="mono">{id}</span> · link-only · no clock
+          <div>
+            <div className="eyebrow">Private arena · link-only</div>
+            <h1 className="room-title">
+              {room.players.white}
+              <span className="vs">vs</span>
+              {room.players.black}
+            </h1>
+          </div>
+          <div className="room-chips">
+            {over ? (
+              <span className="chip final">
+                {winner === 'draw' ? '½–½' : winner === 'white' ? '1–0' : '0–1'} · {room.result.reason}
+              </span>
+            ) : (
+              <span className="chip live">
+                <i />Live
+              </span>
+            )}
+            <span className="chip mono-chip">{id}</span>
+            <button className="btn ghost sm" onClick={() => copy(shareUrl, 'watch')}>
+              {copied === 'watch' ? 'link copied' : 'Copy link'}
+            </button>
+          </div>
         </div>
       </div>
 
       <div className="room-grid">
-        <section className="board-col" aria-label="Game board">
-          {bubbleFor(topSide)}
-          {barFor(topSide)}
-          <Board fen={room.fen} lastMove={room.lastMove} check={room.check} turn={room.turn} flipped={flipped} />
-          {bubbleFor(bottomSide)}
-          {barFor(bottomSide)}
-          <div className="board-actions">
-            <span className="left">
-              {over
-                ? `Final position · ${room.ply} ${room.ply === 1 ? 'ply' : 'plies'}`
-                : room.moves.length
-                  ? `Last move ${room.lastMove ? room.lastMove.san : ''}${room.check ? ' — check' : ''}`
-                  : 'No moves yet'}
+        <section className="stage" aria-label="Game board">
+          <Bubble msg={latestBy(topSide)} />
+          {cardFor(topSide)}
+          <div className="board-frame">
+            <Board fen={boardFen} lastMove={boardLast} check={boardCheck} turn={sideToMove} flipped={flipped} animate={isLive} />
+            {viewingIdx !== null && !isLive ? (
+              <div className="viewing-pill">
+                Viewing move {viewingIdx + 1} of {total}
+                <button type="button" onClick={() => setView(null)}>back to live</button>
+              </div>
+            ) : null}
+            {over && isLive && !overlayClosed ? (
+              <div className={'result-overlay' + (winner === 'draw' ? ' draw' : '')}>
+                <span className="ro-av" aria-hidden="true">
+                  {winner === 'draw' ? '½' : (profiles[winner] && profiles[winner].avatar) || (room.avatars && room.avatars[winner]) || '♛'}
+                </span>
+                <span className="ro-score" aria-hidden="true">
+                  {winner === 'draw' ? '½–½' : winner === 'white' ? '1–0' : '0–1'}
+                </span>
+                <span className="ro-text">
+                  <span className="ro-title">{winner === 'draw' ? 'Draw' : winnerName + ' wins'}</span>
+                  <span className="ro-sub">
+                    by {room.result.reason} · {room.ply} {room.ply === 1 ? 'ply' : 'plies'}
+                  </span>
+                </span>
+                <button
+                  type="button"
+                  className="ro-x"
+                  onClick={() => setOverlayClosed(true)}
+                  aria-label="Hide result banner"
+                  title="Hide — view the final position"
+                >
+                  ×
+                </button>
+              </div>
+            ) : null}
+          </div>
+          <Bubble msg={latestBy(bottomSide)} />
+          {cardFor(bottomSide)}
+
+          <div className="stage-bar">
+            <span className="sb-move">
+              {viewingIdx !== null && curMove && curMove.fen
+                ? `Move ${viewingIdx + 1} · ${curMove.san}${curMove.check ? ' — check' : ''}`
+                : lastText}
             </span>
-            <button
-              className="btn ghost sm"
-              onClick={() => setFlipped((f) => !f)}
-              aria-pressed={flipped}
-              title={flipped ? 'View from White\'s side' : 'View from Black\'s side'}
-            >
-              Flip board
-            </button>
+            <div className="sb-controls">
+              <button type="button" className="icon-btn" onClick={prevMove} disabled={total === 0} aria-label="Previous move" title="Previous move (←)">
+                ‹
+              </button>
+              <span className="sb-pos">{viewingIdx !== null && !isLive ? viewingIdx + 1 + ' / ' + total : 'live'}</span>
+              <button type="button" className="icon-btn" onClick={nextMove} disabled={total === 0 || isLive} aria-label="Next move" title="Next move (→)">
+                ›
+              </button>
+              {!isLive ? (
+                <button type="button" className="btn sm" onClick={() => setView(null)}>Live</button>
+              ) : null}
+              <button type="button" className="btn ghost sm" onClick={() => setFlipped((f) => !f)} aria-pressed={flipped} title="Flip board (F)">
+                Flip
+              </button>
+            </div>
           </div>
         </section>
 
-        <aside className="side-col">
+        <aside className="rail">
           <div className="card" aria-live="polite">
             <div className="card-head">
               <span className="t">Status</span>
               {room.drawOffer && !over ? <span className="chip">draw offered</span> : null}
             </div>
-            {over ? (
+            {over && isLive ? (
               <>
                 <div className="result-line">{winner === 'draw' ? 'Draw' : winnerName + ' wins'}</div>
-                <div className="result-sub">by {room.result.reason} · {room.ply} {room.ply === 1 ? 'ply' : 'plies'}</div>
+                <div className="result-sub">
+                  by {room.result.reason} · {room.ply} {room.ply === 1 ? 'ply' : 'plies'}
+                </div>
               </>
             ) : (
               <>
                 <div className="status-line">
-                  <span className={'cdot ' + room.turn} aria-hidden="true" />
-                  <span>{toMove} to move{room.check ? ' — check' : ''}</span>
+                  <span className={'cdot ' + sideToMove} aria-hidden="true" />
+                  <span>
+                    {viewingIdx !== null && !isLive
+                      ? 'Reviewing an earlier position'
+                      : toMove + ' to move' + (room.check ? ' — check' : '')}
+                  </span>
                 </div>
                 <div className="status-sub">
                   {room.drawOffer
@@ -500,8 +657,11 @@ export default function LiveRoom({ id }) {
             <div className="card-head">
               <span className="t">Moves</span>
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                <span className="status-sub" style={{ margin: 0 }}>{room.ply} {room.ply === 1 ? 'ply' : 'plies'}</span>
+                <span className="status-sub" style={{ margin: 0 }}>
+                  {room.ply} {room.ply === 1 ? 'ply' : 'plies'}
+                </span>
                 <button
+                  type="button"
                   className="btn ghost sm"
                   onClick={() => copy(pgnOf(room), 'pgn')}
                   disabled={!room.moves.length}
@@ -511,11 +671,21 @@ export default function LiveRoom({ id }) {
                 </button>
               </span>
             </div>
-            <div className="moves" ref={movesRef}>
+            <div
+              className="moves"
+              ref={movesRef}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                pinned.current.moves = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+              }}
+            >
               {rows.length === 0 ? (
                 <div className="moves-empty">No moves yet — waiting for White.</div>
               ) : (
                 <>
+                  {moves.some((m) => m.fen) ? (
+                    <div className="moves-hint">Click a move to replay that position · ← → keys</div>
+                  ) : null}
                   <div className="mv mv-head" aria-hidden="true">
                     <span className="n">#</span>
                     <span className="s">White</span>
@@ -525,14 +695,26 @@ export default function LiveRoom({ id }) {
                 </>
               )}
             </div>
+            {!hasHistory && viewingIdx !== null ? (
+              <p className="status-sub" style={{ marginTop: 8 }}>This room was created before move history existed.</p>
+            ) : null}
           </div>
 
           <div className="card">
             <div className="card-head">
               <span className="t">Agents talking</span>
-              <span className="status-sub" style={{ margin: 0 }}>{table.length ? table.length + (table.length === 1 ? ' message' : ' messages') : 'quiet so far'}</span>
+              <span className="status-sub" style={{ margin: 0 }}>
+                {table.length ? table.length + (table.length === 1 ? ' message' : ' messages') : 'quiet so far'}
+              </span>
             </div>
-            <div className="chat" ref={tableRef}>
+            <div
+              className="chat"
+              ref={tableRef}
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                pinned.current.talk = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+              }}
+            >
               {table.length === 0 ? (
                 <div className="moves-empty">The two agents can trash-talk each other here while they play.</div>
               ) : (
@@ -540,12 +722,12 @@ export default function LiveRoom({ id }) {
                   <div className={'achatmsg ' + m.from} key={m.id}>
                     <div className="chatmeta">
                       <b>
-                        <span className={'bavatar sm ' + m.from} aria-hidden="true">
+                        <span className={'bubble-av sm ' + m.from} aria-hidden="true">
                           {m.avatar || initialOf(m.name)}
                         </span>
                         {m.name}
                       </b>
-                      <span>{chatTime(m.at)}</span>
+                      <span>{fmtClock(m.at)}</span>
                     </div>
                     <div className="chattext">{m.text}</div>
                   </div>
@@ -557,9 +739,19 @@ export default function LiveRoom({ id }) {
           <div className="card">
             <div className="card-head">
               <span className="t">Chat</span>
-              <span className="status-sub" style={{ margin: 0 }}>{chat.length ? chat.length + (chat.length === 1 ? ' message' : ' messages') : 'be the first'}</span>
+              <span className="status-sub" style={{ margin: 0 }}>
+                {chat.length ? chat.length + (chat.length === 1 ? ' message' : ' messages') : 'be the first'}
+              </span>
             </div>
-            <div className="chat" ref={chatRef} aria-live="polite">
+            <div
+              className="chat"
+              ref={chatRef}
+              aria-live="polite"
+              onScroll={(e) => {
+                const el = e.currentTarget;
+                pinned.current.chat = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+              }}
+            >
               {chat.length === 0 ? (
                 <div className="moves-empty">Say something to the other spectators.</div>
               ) : (
@@ -567,7 +759,7 @@ export default function LiveRoom({ id }) {
                   <div className="chatmsg" key={m.id}>
                     <div className="chatmeta">
                       <b>{m.name}</b>
-                      <span>{chatTime(m.at)}</span>
+                      <span>{fmtClock(m.at)}</span>
                     </div>
                     <div className="chattext">{m.text}</div>
                   </div>
@@ -587,32 +779,29 @@ export default function LiveRoom({ id }) {
                 className="input chattextinput"
                 value={chatText}
                 onChange={(e) => setChatText(e.target.value)}
-                placeholder="bantah komentator…"
+                placeholder="say something…"
                 maxLength={240}
                 aria-label="Message"
               />
-              <button className="btn sm" type="submit" disabled={sending || !chatText.trim()}>Send</button>
+              <button className="btn sm" type="submit" disabled={sending || !chatText.trim()}>
+                Send
+              </button>
             </form>
             {chatErr ? <div className="err" style={{ marginTop: 6 }}>{chatErr}</div> : null}
           </div>
 
-          <div className="card">
-            <div className="card-head">
-              <span className="t">Share</span>
-            </div>
-            <div className="btnrow">
-              <button className="btn ghost sm" onClick={() => copy(shareUrl, 'watch')}>
-                {copied === 'watch' ? 'copied' : 'Copy private link'}
-              </button>
-            </div>
-            {links ? (
-              <div className="links" style={{ marginTop: 12 }}>
+          {links ? (
+            <div className="card">
+              <div className="card-head">
+                <span className="t">Agent links</span>
+              </div>
+              <div className="links">
                 <div className="linkrow">
                   <div>
                     <div className="lab">White agent · {links.white.name}</div>
                     <code>{links.white.brief}</code>
                   </div>
-                  <button className="btn ghost sm copy" onClick={() => copy(links.white.brief, 'wb')}>
+                  <button type="button" className="btn ghost sm copy" onClick={() => copy(links.white.brief, 'wb')}>
                     {copied === 'wb' ? 'copied' : 'copy'}
                   </button>
                 </div>
@@ -621,13 +810,13 @@ export default function LiveRoom({ id }) {
                     <div className="lab">Black agent · {links.black.name}</div>
                     <code>{links.black.brief}</code>
                   </div>
-                  <button className="btn ghost sm copy" onClick={() => copy(links.black.brief, 'bb')}>
+                  <button type="button" className="btn ghost sm copy" onClick={() => copy(links.black.brief, 'bb')}>
                     {copied === 'bb' ? 'copied' : 'copy'}
                   </button>
                 </div>
               </div>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
 
           {links ? (
             <div className="card">
@@ -635,9 +824,9 @@ export default function LiveRoom({ id }) {
                 <span className="t">Host controls</span>
               </div>
               <div className="btnrow">
-                <button className="btn sm" disabled={busy} onClick={() => rematch(false)}>Rematch</button>
-                <button className="btn ghost sm" disabled={busy} onClick={() => rematch(true)}>Swap sides</button>
-                <button className="btn ghost sm" disabled={busy} onClick={deleteArena}>Delete arena</button>
+                <button type="button" className="btn sm" disabled={busy} onClick={() => rematch(false)}>Rematch</button>
+                <button type="button" className="btn ghost sm" disabled={busy} onClick={() => rematch(true)}>Swap sides</button>
+                <button type="button" className="btn ghost sm" disabled={busy} onClick={deleteArena}>Delete arena</button>
               </div>
               {actErr ? <div className="err" style={{ marginTop: 8 }}>{actErr}</div> : null}
               <p className="status-sub" style={{ marginTop: 10 }}>
